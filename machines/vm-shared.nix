@@ -199,6 +199,46 @@
     };
   };
 
+  # SDDM must never place the graphical session on a VT that has a getty.
+  #
+  # sddm 0.21 picks the VT for the X11 *user* session at login time with a bare
+  # ioctl(/dev/tty0, VT_OPENQRY) and applies no lower bound. The
+  # `[X11] MinimumVT = 7` that the nixpkgs sddm module writes into
+  # /etc/sddm.conf is dead code -- the option no longer exists upstream, and the
+  # string is absent from the entire sddm package. nixpkgs still assumes it
+  # works: it sets services.xserver.tty = null ("allow sddm to allocate TTYs
+  # dynamically") and then hard-codes only `Conflicts = [ "getty@tty7.service" ]`
+  # on display-manager.service. The greeter does land on VT 7; the session does
+  # not.
+  #
+  # So whenever VT_OPENQRY hands out VT 1, the session lands on top of
+  # getty@tty1.service (Type=idle, TTYVHangup=yes, TTYReset=yes,
+  # TTYVTDisallocate=yes). Five seconds after boot -- systemd's Type=idle
+  # deadline -- the hangup on /dev/tty1 SIGHUPs the whole session: the xsession
+  # script and dwm die silently (dwm installs only a SIGCHLD handler, so SIGHUP
+  # takes its default action: no message, no core) and Xorg, which catches
+  # SIGHUP and which sddm runs with `-noreset` appended after our `-terminate`,
+  # RESETS instead of exiting and comes back as a live but clientless server
+  # still holding VT 1 in graphics mode. That is the black screen, and it is
+  # permanent: sddm's helper exits 1 and never re-adds a display.
+  #
+  # Measured on this machine: every tty1 session in wtmp has died inside one
+  # second (10 of them, since Feb 2026); every tty2+ session has lived for
+  # weeks (14, 17, 25, 45, 77 days). The retry-and-get-tty2 reflex is what hid
+  # this for months.
+  #
+  # Masking the tty1 getty removes both halves at once: the hangup agent, and
+  # the only VT_DISALLOCATE caller that can make VT 1 look free to VT_OPENQRY.
+  # Both units are required and neither is redundant --
+  # getty.target.wants/autovt@tty1.service is the symlink that pulls it in at
+  # boot, and getty@tty1.service is the canonical id logind starts on demand
+  # (systemctl show autovt@tty1.service -> Id=getty@tty1.service). Ctrl+Alt+F2
+  # through F6 still spawn on-demand consoles via autovt@, so the text-login
+  # escape hatch is unaffected -- in fact it is restored, since it used to be
+  # invisible underneath the X server on the same VT.
+  systemd.services."getty@tty1".enable = false;
+  systemd.services."autovt@tty1".enable = false;
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.mutableUsers = false;
 
