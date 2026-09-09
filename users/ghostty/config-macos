@@ -1,5 +1,5 @@
 # macOS-specific Ghostty configuration
-# theme = MaterialDesignColors  # Commented out to use default Ghostty dark theme
+# theme = Material Design Colors  # Commented out to use default Ghostty dark theme
 copy-on-select = clipboard
 font-family = Fira Code
 font-size = 14

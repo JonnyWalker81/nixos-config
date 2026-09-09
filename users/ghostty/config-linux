@@ -1,5 +1,5 @@
 # Linux-specific Ghostty configuration
-theme = MaterialDesignColors
+theme = Material Design Colors
 copy-on-select = clipboard
 font-family = Fira Code
 font-size = 14
