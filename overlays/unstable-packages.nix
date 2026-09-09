@@ -40,8 +40,32 @@ in {
   };
 
   # Use the flake overlay for Linux (optimized build), ghostty-bin from unstable for macOS
+  #
+  # The Linux build is wrapped to force llvmpipe. Ghostty's OpenGL renderer
+  # requires GL 4.3, but this VM's 3D path is Mesa's virgl driver
+  # (virtio_gpu_dri.so) over Parallels' virtio-gpu, which only advertises GL
+  # 4.0. On that context ghostty logs "OpenGL version is too old", fails
+  # surface init with error.OpenGLOutdated and exits 0 -- the window never
+  # appears, so every launcher (dwm Mod+Shift+Return, hyprland, xmonad,
+  # awesome, waybar, sxhkd) looks like it starts the app and immediately loses
+  # it. llvmpipe advertises GL 4.5 and initializes cleanly.
+  #
+  # Wrapping the package rather than each keybind keeps the single call site,
+  # and --set-default leaves the var overridable: once the host's virgl
+  # advertises >= 4.3, `LIBGL_ALWAYS_SOFTWARE=0 ghostty` re-tests hardware GL
+  # without a rebuild.
   ghostty = if prev.stdenv.hostPlatform.isLinux then
-    inputs.ghostty.packages.${prev.stdenv.hostPlatform.system}.default
+    let ghosttyFlake = inputs.ghostty.packages.${prev.stdenv.hostPlatform.system}.default;
+    in prev.symlinkJoin {
+      name = "ghostty-${ghosttyFlake.version}";
+      paths = [ ghosttyFlake ];
+      nativeBuildInputs = [ prev.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/ghostty \
+          --set-default LIBGL_ALWAYS_SOFTWARE 1
+      '';
+      inherit (ghosttyFlake) meta;
+    }
   else
     unstablePkgs.ghostty-bin;
 }
