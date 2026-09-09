@@ -197,7 +197,7 @@ in {
       source <(fzf --zsh)
 
       # Show system info on new terminal
-      neofetch
+      fastfetch
 
     '';
 

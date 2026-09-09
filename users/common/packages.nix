@@ -132,7 +132,7 @@
     pkgs.gtk3
     pkgs.teller
     pkgs.warp-terminal
-    pkgs.neofetch
+    pkgs.fastfetch
 
     # Omarchy-style DWM/X11 desktop tools
     pkgs.sxhkd # Super-key hotkey daemon (Omarchy binds; DWM keeps Alt/Mod1)
