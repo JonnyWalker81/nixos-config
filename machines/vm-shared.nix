@@ -100,7 +100,7 @@
     extraPackages = with pkgs; [
       mesa
       libvdpau-va-gl
-      vaapiVdpau
+      libva-vdpau-driver
     ];
   };
 
@@ -158,7 +158,7 @@
       fcitx5.addons = with pkgs; [
         fcitx5-mozc
         fcitx5-gtk
-        fcitx5-chinese-addons
+        qt6Packages.fcitx5-chinese-addons
       ];
     };
   };
@@ -268,7 +268,7 @@
       killall
       niv
       rxvt-unicode-unwrapped
-      vimHugeX
+      vim-full
       dmenu
       picom-pijulius
 

@@ -101,7 +101,7 @@
     pkgs.openssl
     pkgs.lsof
     pkgs.gnupg
-    pkgs.pinentry
+    pkgs.pinentry-all
     pkgs.hunspell
     pkgs.hunspellDicts.en-us
     pkgs.croc
