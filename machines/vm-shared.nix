@@ -257,6 +257,16 @@
       ++ builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts);
   };
 
+  # /bin/bash was created imperatively in 2023 and pointed at a store path that
+  # has since been garbage-collected, so every `#!/bin/bash` script died with
+  # "bad interpreter: /bin/bash: no such file or directory". Declaring it here
+  # keeps it pointing at a live bash and makes it part of the system closure,
+  # so it is a GC root and cannot dangle again. L+ (not L) is required: plain L
+  # refuses to touch a path that already exists, and the stale symlink counts.
+  systemd.tmpfiles.rules = [
+    "L+ /bin/bash - - - - ${pkgs.bash}/bin/bash"
+  ];
+
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages =
