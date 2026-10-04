@@ -219,6 +219,8 @@
 (load! "config-rust")
 (message "Loading config-rust-advanced...")
 (load! "config-rust-advanced")
+(message "Loading config-direnv...")
+(load! "config-direnv")
 (message "Loading config-lsp...")
 (load! "config-lsp")
 (message "Loading config-formatting...")
