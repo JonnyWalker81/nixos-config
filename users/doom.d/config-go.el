@@ -56,9 +56,11 @@
 ;; VSCode's "build."/"formatting." prefixes are UI grouping only, and gopls
 ;; rejects them as unexpected settings.
 (after! lsp-go
-  ;; Configure gopls settings to match VSCode config
-  (setq lsp-go-gopls-server-args
-        '("-remote=auto"))
+  ;; No "-remote=auto": a gopls daemon shared across Emacs instances outlives
+  ;; them, and an LSP restart that kills a forwarder mid-shutdown left the
+  ;; daemon never answering the next client's initialize -- gopls stuck at
+  ;; "starting", so `gd' fell through to etags. One gopls per Emacs.
+  (setq lsp-go-gopls-server-args nil)
 
   ;; Set gopls directory filters (matches gopls "build.directoryFilters")
   (setq lsp-go-directory-filters
