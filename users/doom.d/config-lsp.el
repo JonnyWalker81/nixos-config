@@ -22,7 +22,11 @@
 
   ;; File watcher settings
   (setq lsp-enable-file-watchers t)
-  (setq lsp-file-watch-threshold 1000))  ; Reduced from 3000 to prevent system overload
+  ;; Above the threshold lsp-mode blocks in a `y-or-n-p' fired from the server's
+  ;; process filter, which reads as a freeze on file open until C-g. komodo
+  ;; alone needs ~1500 watches (gopls registers didChangeWatchedFiles for the
+  ;; repo root, and komodo-ui contributes ~1000 dirs); inotify allows 524288.
+  (setq lsp-file-watch-threshold 3000))
 
 ;; ----------------------------------------------------------------------------
 ;; Apheleia Configuration
