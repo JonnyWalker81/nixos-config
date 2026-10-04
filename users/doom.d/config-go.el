@@ -55,30 +55,31 @@
 ;; LSP Go Configuration (gopls)
 ;; ----------------------------------------------------------------------------
 
+;; gopls settings are flat ("gopls.local", not "gopls.formatting.local"):
+;; VSCode's "build."/"formatting." prefixes are UI grouping only, and gopls
+;; rejects them as unexpected settings.
 (after! lsp-go
-  ;; Tell gopls to use goimports
-  (setq lsp-go-format-tool "goimports")
-
   ;; Configure gopls settings to match VSCode config
   (setq lsp-go-gopls-server-args
         '("-remote=auto"))
 
-  ;; Set gopls build directory filters (matches gopls "build.directoryFilters")
+  ;; Set gopls directory filters (matches gopls "build.directoryFilters")
   (setq lsp-go-directory-filters
         ["-**/node_modules"
          "-**/testdata"])
 
   ;; Set local module for import organization (matches gopls "formatting.local")
-  (setq lsp-go-imports-local-prefix "github.com/JoinCAD/komodo")
+  (setq lsp-go-goimports-local "github.com/JoinCAD/komodo")
 
-  ;; Enable all analyses
+  (setq lsp-go-use-placeholders t)
+
+  ;; Enable extra analyses. fieldalignment and useany were removed from gopls
+  ;; (0.17 / 0.21); naming a removed analyzer invalidates the whole setting.
   (setq lsp-go-analyses
-        '((fieldalignment . t)
-          (nilness . t)
+        '((nilness . t)
           (shadow . t)
           (unusedparams . t)
           (unusedwrite . t)
-          (useany . t)
           (unusedvariable . t))))
 
 ;; ----------------------------------------------------------------------------
@@ -109,20 +110,10 @@
   (add-to-list 'lsp-file-watch-ignored-directories "[/\\\\]node_modules\\'")
   (add-to-list 'lsp-file-watch-ignored-directories "[/\\\\]testdata\\'")
 
-  ;; Configure gopls through LSP initialization options
-  (setq lsp-gopls-server-args '("-remote=auto"))
-  (setq lsp-gopls-staticcheck t)
-  (setq lsp-gopls-complete-unimported t)
-  (setq lsp-gopls-use-placeholders t)
-
-  ;; Custom gopls settings matching VSCode configuration
+  ;; lsp-go has no variable for staticcheck, so register it directly.
+  ;; (completeUnimported is already on by default in gopls.)
   (lsp-register-custom-settings
-   '(("gopls.formatting.local" "github.com/JoinCAD/komodo")
-     ("gopls.build.directoryFilters" ["-**/node_modules" "-**/testdata"])
-     ("gopls.analyses.fieldalignment" t)
-     ("gopls.analyses.unusedparams" t)
-     ("gopls.analyses.unusedwrite" t)
-     ("gopls.analyses.useany" t))))
+   '(("gopls.staticcheck" t t))))
 
 ;; ----------------------------------------------------------------------------
 ;; Go Tag Configuration
