@@ -12,9 +12,6 @@
   ;; Use goimports as the format tool (matches "go.formatTool": "goimports")
   (setq gofmt-command "goimports")
 
-  ;; Configure golangci-lint as the linter (matches "go.lintTool": "golangci-lint")
-  (setq flycheck-go-golint-executable "golangci-lint")
-
   ;; IMPORTANT: Go uses tabs, not spaces for indentation
   ;; Set proper tab width for Go (standard is 4 or 8)
   (setq go-tab-width 4)
@@ -86,13 +83,9 @@
 ;; Flycheck/Golangci-lint Integration
 ;; ----------------------------------------------------------------------------
 
-(after! flycheck
-  (add-hook 'go-mode-hook
-            (lambda ()
-              ;; Set golangci-lint config file path (matches "go.lintFlags")
-              (setq-local flycheck-golangci-lint-config "./.golangci-github.toml")
-              ;; Enable flycheck mode for linting
-              (flycheck-mode 1))))
+;; flycheck-golangci-lint provides the `golangci-lint' checker. Leave
+;; `flycheck-golangci-lint-config' unset: golangci-lint finds the nearest
+;; .golangci.yml itself (komodo keeps it in services/).
 
 ;; ----------------------------------------------------------------------------
 ;; Formatter Setup
