@@ -17,11 +17,30 @@
 (after! gcmh
   ;; Increase GC threshold during normal operation (100MB)
   ;; Default is often too low, causing frequent GC pauses
+  ;; NOTE: Doom's :tools lsp module doubles this once the first LSP session
+  ;; starts, so the effective value in an LSP buffer is 200MB.
   (setq gcmh-high-cons-threshold (* 100 1024 1024))
 
   ;; Idle time before GC runs (seconds)
   ;; Longer delay = fewer interruptions during active editing
   (setq gcmh-idle-delay 10)
+
+  ;; After each idle GC, gcmh drops `gc-cons-threshold' back to
+  ;; `gcmh-low-cons-threshold' and leaves it there until the next command.
+  ;; Upstream defaults that to 800KB, which assumes a GC is cheap. It is not
+  ;; here: with this session's live heap (~3M conses, ~650MB RSS) a *single*
+  ;; GC costs ~160ms no matter how little garbage there is, because the mark
+  ;; phase walks all live data. So any background allocation -- apheleia
+  ;; reformatting, gopls diagnostics, flycheck, jit-lock -- crosses 800KB
+  ;; within seconds and blocks Emacs for ~160ms, over and over. That is the
+  ;; "slight freeze" after saving a Go file and during magit refreshes.
+  ;;
+  ;; Measured on the same Go save in komodo (identical bytes written both
+  ;; times, file checksum unchanged):
+  ;;   800KB idle threshold -> 3 stalls: 214 + 211 + 155 = 580ms blocked
+  ;;    32MB idle threshold -> 1 stall:              158 = 158ms blocked
+  ;; And over 30s fully idle: 2 GC stalls at 800KB, 0 at 32MB.
+  (setq gcmh-low-cons-threshold (* 32 1024 1024))
 
   ;; Verbose mode off to reduce overhead
   (setq gcmh-verbose nil))
