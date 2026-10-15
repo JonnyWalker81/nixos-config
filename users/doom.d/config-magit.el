@@ -30,8 +30,22 @@
     (setq magit-git-executable git-path))
 
   ;; Remove slow status sections (uncomment as needed for large repos)
-  ;; These sections can be very slow in large repositories
-  (remove-hook 'magit-status-sections-hook 'magit-insert-tags-header)      ; Usually the slowest
+  ;; These sections can be very slow in large repositories.
+  ;;
+  ;; NOTE: `magit-insert-tags-header' lives on `magit-status-HEADERS-hook',
+  ;; not `magit-status-sections-hook'. Removing it from the latter was a
+  ;; no-op, so this never actually took effect. It is genuinely the slowest
+  ;; section here: komodo has 8771 tags, and the header runs `git describe'
+  ;; twice (current tag + next tag) at ~84ms each.
+  ;;
+  ;; Measured with `magit-refresh-verbose' on komodo:
+  ;;   magit-insert-tags-header  224ms  of a 755ms total refresh
+  (remove-hook 'magit-status-headers-hook 'magit-insert-tags-header)
+
+  ;; The other big one is `magit-insert-stashes' (205ms): `git stash list' is
+  ;; only 16ms, but magit spends ~190ms building sections for 146 stashes.
+  ;; Uncomment to drop it; stashes remain reachable via `magit-stash-list'.
+  ;; (remove-hook 'magit-status-sections-hook 'magit-insert-stashes)
   ;; (remove-hook 'magit-status-sections-hook 'magit-insert-untracked-files) ; For many untracked files
   ;; (remove-hook 'magit-status-sections-hook 'magit-insert-unpushed-to-upstream-or-recent)
   ;; (remove-hook 'magit-refs-sections-hook 'magit-insert-tags)             ; Remove tags from refs buffer)
@@ -163,7 +177,20 @@
           (jit-lock-defer-time 0.1))          ; Faster syntax highlighting
       (apply orig-fun args)))
 
-  (advice-add 'magit-status :around #'magit-status-around-advice))
+  (advice-add 'magit-status :around #'magit-status-around-advice)
+
+  ;; `magit-commit-diff' runs from `server-switch-hook', i.e. while git's
+  ;; emacsclient is still waiting on the editor. For a merge commit (a pull
+  ;; onto a diverged branch) the "pending" diff is everything the merge
+  ;; brings in -- 1.5MB across 145 files on komodo -- so Emacs froze on
+  ;; MERGE_MSG, and a C-g there dropped the server reply and left the pull
+  ;; hanging. Skip the auto-diff while MERGE_HEAD exists.
+  (defun jr/magit-commit-diff-skip-merge-a (fn &rest args)
+    "Call FN with ARGS unless a merge is being concluded."
+    (unless (ignore-errors
+              (file-exists-p (expand-file-name "MERGE_HEAD" (magit-gitdir))))
+      (apply fn args)))
+  (advice-add 'magit-commit-diff :around #'jr/magit-commit-diff-skip-merge-a))
 
 ;; ============================================================================
 ;; FORGE CONFIGURATION
