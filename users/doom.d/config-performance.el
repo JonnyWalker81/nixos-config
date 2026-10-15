@@ -163,8 +163,24 @@
   ;; Increase delay before checking
   (setq flycheck-idle-change-delay 2.0)
 
-  ;; Don't show errors in echo area (can block)
-  (setq flycheck-display-errors-function nil))
+  ;; NOTE: there used to be a `(setq flycheck-display-errors-function nil)'
+  ;; here, commented "don't show errors in echo area (can block)". It was
+  ;; dead code. Doom's :checkers syntax module hooks `+syntax-init-popups-h'
+  ;; onto `flycheck-mode', which enables `flycheck-popup-tip-mode'; that minor
+  ;; mode sets `flycheck-display-errors-function' *buffer-locally*, so a
+  ;; global setq here can never win. Verified live: every flycheck buffer had
+  ;; `flycheck-popup-tip-show-popup' despite the setq.
+  ;;
+  ;; It is also not worth forcing: errors render in a popup, not the echo
+  ;; area, so the original "can block" concern no longer applies, and Doom
+  ;; already gates the popup on evil normal state with no region/completion
+  ;; active. Measured cost: 7.4ms per call, and only when point sits on an
+  ;; error line.
+  ;;
+  ;; To actually disable the popups, disable the minor mode rather than the
+  ;; variable:
+  ;;   (remove-hook 'flycheck-mode-hook #'+syntax-init-popups-h)
+  )
 
 (message "  perf: done!")
 (provide 'config-performance)
