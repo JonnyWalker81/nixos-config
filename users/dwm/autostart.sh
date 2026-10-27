@@ -12,7 +12,12 @@ export PATH
 pkill -f "wallpaper-rotate.sh" 2>/dev/null
 /home/cipher/nixos-config/scripts/wallpaper-rotate.sh loop &
 
-# Start greenclip clipboard daemon (only if installed)
+# Start greenclip clipboard daemon (only if installed). pkill first so a DWM
+# restart doesn't stack duplicate daemons (mirrors the rotation loop above) --
+# without this, each restart leaves another greenclip polling X forever.
+# Match "greenclip daemon" specifically: rofi invokes "greenclip print" to browse
+# history, and a bare -x greenclip would kill those too.
+pkill -f "greenclip daemon" 2>/dev/null
 command -v greenclip >/dev/null 2>&1 && greenclip daemon &
 
 # Start sxhkd: hotkey daemon for the Omarchy Alt-layer (Alt+d/c/slash/x).
