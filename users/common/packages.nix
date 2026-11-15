@@ -133,6 +133,7 @@
     pkgs.gtk3
     pkgs.teller
     pkgs.warp-terminal
+    pkgs.google-chrome # official arm64 Linux build (unfree)
     pkgs.fastfetch
 
     # Omarchy-style DWM/X11 desktop tools
