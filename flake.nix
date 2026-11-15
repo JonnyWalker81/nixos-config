@@ -22,8 +22,11 @@
     nixpkgs-old-kernel.url = "github:nixos/nixpkgs/bacbfd713b4781a4a82c1f390f8fe21ae3b8b95b";
     emacs-overlay.url = "github:nix-community/emacs-overlay";
 
+    # Pinned to v1.1.3: the last release whose OpenGL renderer needs only GL 3.3.
+    # 1.2.0+ requires GL 4.3 with SSBOs, which the Parallels virgl path (GL 4.0,
+    # zero SSBOs) can't provide, forcing CPU-only llvmpipe rendering.
     ghostty = {
-      url = "github:ghostty-org/ghostty";
+      url = "github:ghostty-org/ghostty/v1.1.3";
     };
 
     hyprland.url = "github:hyprwm/Hyprland?ref=v0.50.1";
