@@ -266,6 +266,15 @@
       ++ builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts);
   };
 
+  # Run unpatched, dynamically linked binaries from outside the Nix store.
+  # NixOS ships only a stub at /lib/ld-linux-aarch64.so.1, so generic-Linux
+  # releases dropped into ~/.local/bin (e.g. the plannotator CLI) die with
+  # "Could not start dynamically linked executable". nix-ld replaces that stub
+  # with a shim that resolves the interpreter and libraries via NIX_LD.
+  # NOTE: NIX_LD arrives via environment.sessionVariables, so a fresh login
+  # shell is required after the rebuild.
+  programs.nix-ld.enable = true;
+
   # /bin/bash was created imperatively in 2023 and pointed at a store path that
   # has since been garbage-collected, so every `#!/bin/bash` script died with
   # "bad interpreter: /bin/bash: no such file or directory". Declaring it here
