@@ -42,4 +42,30 @@
     };
     Install = { WantedBy = [ "default.target" ]; };
   };
+
+  # Daily Jira + PR digest -> org-roam nodes in ~/org/roam/digests (Linux only).
+  # Runs inside the Emacs daemon on purpose: jiralib is already authenticated
+  # there via config-org-jira.el, so this needs no separate credential.
+  systemd.user.services.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
+    Unit = {
+      Description = "Generate daily org digest node";
+      After = [ "emacs.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart =
+        "${config.programs.emacs.finalPackage}/bin/emacsclient --eval '(org-life-digest-generate)'";
+    };
+  };
+
+  systemd.user.timers.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
+    Unit = { Description = "Daily org digest"; };
+    # Persistent: a run missed while the laptop slept fires on wake rather than
+    # silently leaving a hole in the backlink history.
+    Timer = {
+      OnCalendar = "Mon..Fri 10:00";
+      Persistent = true;
+    };
+    Install = { WantedBy = [ "timers.target" ]; };
+  };
 }

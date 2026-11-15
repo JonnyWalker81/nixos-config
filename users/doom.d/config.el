@@ -241,6 +241,8 @@
 (load! "config-org-roam")
 (load! "config-org-journal")
 (load! "config-org-denote")
+(message "Loading config-org-digest...")
+(load! "config-org-digest")
 (message "Loading config-org-integration...")
 (load! "config-org-integration")
 (message "Loading config-org-visual...")
