@@ -121,9 +121,18 @@
   # Set your time zone.
   time.timeZone = "America/Los_Angeles";
 
+  # At least four sources, so chrony can always form a majority. With only two
+  # servers a single stale one deadlocks source selection: after a Parallels host
+  # suspend the live server reports the true (huge) offset while the other still
+  # holds its pre-freeze sample, chrony marks both as falsetickers (`^x` in
+  # `chronyc sources`), selects neither, and `chronyc makestep` becomes a silent
+  # no-op. Outvoting the outlier lets the clock step back on its own after a freeze.
   networking.timeServers = [
-    "pool.ntp.org"
-    "time.nist.gov"
+    "0.pool.ntp.org"
+    "1.pool.ntp.org"
+    "2.pool.ntp.org"
+    "3.pool.ntp.org"
+    "time.cloudflare.com"
   ];
   services.timesyncd.enable = true;
 
