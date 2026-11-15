@@ -281,8 +281,14 @@
   # keeps it pointing at a live bash and makes it part of the system closure,
   # so it is a GC root and cannot dangle again. L+ (not L) is required: plain L
   # refuses to touch a path that already exists, and the stale symlink counts.
+  #
+  # Claude Code session scratchpads live under /tmp/claude-<uid>, and /tmp is on
+  # the root disk here with no age-based cleanup, so dead sessions' scratchpads
+  # (full repo copies with their own .terraform/ and target/) piled up to 91G in
+  # a week. Age them out after 7 days untouched; systemd-tmpfiles-clean runs daily.
   systemd.tmpfiles.rules = [
     "L+ /bin/bash - - - - ${pkgs.bash}/bin/bash"
+    "d /tmp/claude-1000 0700 ${currentSystemUser} users 7d"
   ];
 
   # List packages installed in system profile. To search, run:
