@@ -126,10 +126,69 @@ in {
         };
         Install = { WantedBy = [ "graphical-session.target" ]; };
       };
+
+      # services.dunst above emits a Type=dbus unit with no [Install], which
+      # leaves it "linked / ignored" and never started on a bare dwm session.
+      # Give it the same session hook wallpaper-setup uses.
+      dunst.Install = { WantedBy = [ "graphical-session.target" ]; };
     })
     # macOS-specific services (disable Linux systemd services)
     (lib.mkIf isDarwin (lib.mkForce { }))
   ];
+
+  # Desktop notifications (Linux only).
+  #
+  # dwm has no tray, systray or notification area, and nothing on this session
+  # was providing org.freedesktop.Notifications -- notify-send failed with
+  # "StartServiceByName ... Timeout was reached".
+  #
+  # home-manager generates the unit as Type=dbus with no [Install] section,
+  # expecting D-Bus to activate it on demand -- but it does not install the
+  # org.freedesktop.Notifications activation file that would make that work, so
+  # the unit sits "linked / ignored" and never starts. It is pulled into the
+  # session explicitly below, the same way wallpaper-setup already is.
+  #
+  # This is what makes herdr's `[ui.toast] delivery = "system"` (see
+  # users/herdr/config.toml) actually reach the screen: it is the only way a
+  # blocked agent gets your attention while its herdr window sits on another tag.
+  services.dunst = lib.mkIf isLinux {
+    enable = true;
+    settings = {
+      global = {
+        # dwm's bar owns the top strip; keep notifications clear of it.
+        origin = "top-right";
+        offset = "20x50";
+        # Matches dwm's config.h font at a size that survives the 4K panel.
+        font = "JetBrainsMono Nerd Font 11";
+        frame_width = 2;
+        corner_radius = 8;
+        follow = "mouse";
+        # Agent state changes arrive in bursts; keep the stack readable.
+        notification_limit = 5;
+        idle_threshold = 120;
+      };
+      # Tokyo Night, to match the herdr theme and the rest of the desktop.
+      urgency_low = {
+        background = "#1a1b26";
+        foreground = "#a9b1d6";
+        frame_color = "#414868";
+        timeout = 5;
+      };
+      urgency_normal = {
+        background = "#1a1b26";
+        foreground = "#c0caf5";
+        frame_color = "#7aa2f7";
+        timeout = 8;
+      };
+      # A blocked agent should stay up until it is acknowledged.
+      urgency_critical = {
+        background = "#1a1b26";
+        foreground = "#c0caf5";
+        frame_color = "#f7768e";
+        timeout = 0;
+      };
+    };
+  };
 
   # Make cursor not tiny on HiDPI screens (Linux only)
   home.pointerCursor = lib.mkIf isLinux {
