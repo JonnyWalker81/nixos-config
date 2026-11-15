@@ -16,10 +16,17 @@
   git,
   coreutils,
   gnugrep,
+  ghostty,
+  libnotify,
 }:
 
 writeShellScriptBin "herd-claude" ''
-  export PATH="${lib.makeBinPath [ herdr jq git coreutils gnugrep ]}:$PATH"
+  export PATH="${
+    lib.makeBinPath [ herdr jq git coreutils gnugrep ghostty libnotify ]
+  }:$PATH"
+
+  # Terminal used when we have to spawn our own (see the re-exec below).
+  TERMINAL="''${HERD_CLAUDE_TERMINAL:-ghostty}"
 
   N=3
   MODE=tabs
@@ -44,6 +51,26 @@ writeShellScriptBin "herd-claude" ''
     esac
     shift
   done
+
+  # herdr's TUI needs a tty. rofi's `run` mode (Mod+p), .desktop entries and
+  # dwm's spawn() all exec us with no terminal attached, where the final
+  # `exec herdr` dies with "Inappropriate ioctl for device (os error 25)" and
+  # the user sees nothing happen at all. Detect that and re-exec inside a
+  # terminal of our own. Inside it stdout IS a tty, so this cannot recurse.
+  #
+  # The argv is rebuilt explicitly rather than replayed: a launcher gives us
+  # its own cwd (usually $HOME or /), so DIR has to be resolved out here and
+  # passed through, or the panes would open somewhere unexpected.
+  if [ "$ATTACH" = 1 ] && [ ! -t 1 ]; then
+    if ! command -v "$TERMINAL" >/dev/null 2>&1; then
+      notify-send -a herd-claude "herd-claude" \
+        "no terminal found ('$TERMINAL') -- set HERD_CLAUDE_TERMINAL" 2>/dev/null
+      echo "herd-claude: no terminal found ('$TERMINAL')" >&2
+      exit 1
+    fi
+    exec "$TERMINAL" --x11-instance-name="herdr-$SESSION" \
+      -e "$0" "$N" "--$MODE" --session "$SESSION" "$DIR"
+  fi
 
   hd() { herdr --session "$SESSION" "$@"; }
   pane_of() { jq -r '.result.root_pane.pane_id // empty'; }
