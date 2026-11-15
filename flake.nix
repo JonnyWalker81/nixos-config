@@ -42,6 +42,9 @@
 
     claude-code.url = "github:sadjow/claude-code-nix";
 
+    # query-crafter: own SQL TUI (binaries: query-crafter, qc)
+    query-crafter.url = "github:JonnyWalker81/query-crafter";
+
     # nix-homebrew for managing Homebrew on macOS
     nix-homebrew.url = "github:zhaofengli-wip/nix-homebrew";
     homebrew-core = {
