@@ -88,6 +88,17 @@
 ;; flycheck-golangci-lint provides the `golangci-lint' checker. Leave
 ;; `flycheck-golangci-lint-config' unset: golangci-lint finds the nearest
 ;; .golangci.yml itself (komodo keeps it in services/).
+;;
+;; That config sets `output.formats.text.path: stdout', and v2 prints its
+;; "N issues:" stats there too, so both land around the checkstyle XML on
+;; stdout and flycheck "cannot read golangci-lint's output". Send them away.
+(defun jr/golangci-lint--checkstyle-only-a (flags)
+  "Keep golangci-lint v2 stdout to checkstyle XML only, given FLAGS."
+  (if (member "--output.checkstyle.path=stdout" flags)
+      (append flags '("--output.text.path=/dev/null" "--show-stats=false"))
+    flags))
+(advice-add 'flycheck-golangci-lint--output-format-flags
+            :filter-return #'jr/golangci-lint--checkstyle-only-a)
 
 ;; ----------------------------------------------------------------------------
 ;; Formatter Setup
