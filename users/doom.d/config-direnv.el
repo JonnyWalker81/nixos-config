@@ -31,13 +31,19 @@
   ;;    buffer under that directory -- including the `*apheleia-<fmt>-log*' and
   ;;    ` *diff-hl-diff*' buffers that a format-on-save creates -- hangs on it.
   ;;    Detect the stale status so the normal code path re-exports.
+  (defun jr/envrc--export-process (buf)
+    "The `direnv export' process of BUF, ignoring its stderr pipe."
+    (seq-find (lambda (p) (and (eq (process-buffer p) buf)
+                               (eq (process-type p) 'real)))
+              (process-list)))
+
   (defun jr/envrc--unwedge-stale-running (&rest _)
     "Clear a direnv status stuck at `running' with no live process."
     (when-let* ((dir (envrc--find-env-dir))
                 (buf (get-buffer (envrc--direnv-buffer-name dir))))
       (with-current-buffer buf
         (when (and (eq envrc--direnv-status 'running)
-                   (not (process-live-p (get-buffer-process buf))))
+                   (not (process-live-p (jr/envrc--export-process buf))))
           (setq envrc--direnv-status nil)))))
   (advice-add 'envrc--get-current-env-or-run-direnv
               :before #'jr/envrc--unwedge-stale-running)
@@ -54,7 +60,7 @@
   (defun jr/envrc--arm-export-watchdog (&rest _)
     "Kill a direnv export that outlives `jr/envrc-export-timeout'."
     (when-let* ((buf (current-buffer))
-                (proc (get-buffer-process buf)))
+                (proc (jr/envrc--export-process buf)))
       (run-at-time
        jr/envrc-export-timeout nil
        (lambda ()
@@ -64,32 +70,70 @@
            (kill-process proc))))))
   (advice-add 'envrc--direnv-export :after #'jr/envrc--arm-export-watchdog)
 
-  ;; 5. Doom's `+direnv--restart-lsp-servers-a' restarts every LSP server in
-  ;;    the env dir after *any* successful export. envrc re-exports whenever
+  ;; 5. envrc runs direnv with `:stderr' pointed at the same buffer, which adds
+  ;;    a "direnv stderr" pipe process that can outlive the export.
+  ;;    `envrc--direnv-export' then picks the pipe up via `get-buffer-process'
+  ;;    and `kill-process' on it signals "Process direnv stderr is not a
+  ;;    subprocess", aborting the export (and whatever triggered it -- seen
+  ;;    surfacing from diff-hl and apheleia). Drop orphaned pipes first.
+  (defun jr/envrc--drop-orphan-stderr-pipes (&rest _)
+    "Delete stderr pipes left in the direnv buffer by finished exports."
+    (unless (process-live-p (jr/envrc--export-process (current-buffer)))
+      (dolist (p (process-list))
+        (when (and (eq (process-buffer p) (current-buffer))
+                   (eq (process-type p) 'pipe))
+          (delete-process p)))))
+  (advice-add 'envrc--direnv-export :before #'jr/envrc--drop-orphan-stderr-pipes)
+
+  ;; 6. Doom's `+direnv--restart-lsp-servers-a' restarts every LSP server in
+  ;;    the env dir after *every* successful export. envrc re-exports whenever
   ;;    the global `process-environment' is no longer `eq' to the one it
-  ;;    recorded -- a `let' around `process-environment' is enough -- so an
-  ;;    unchanged environment still bounced gopls, twice back to back, and the
-  ;;    overlapping restarts left it stuck at "starting". Only restart when
-  ;;    the exported variables actually changed (DIRENV_* bookkeeping aside).
-  (defvar-local jr/envrc--lsp-env nil
-    "Exported environment the LSP servers of this env dir last started with.")
+  ;;    recorded, which ordinary saves trigger here, so gopls was bounced
+  ;;    repeatedly; its shutdown times out, gets killed, and the restarts
+  ;;    overlap until buffers end up attached to no workspace and `gd' falls
+  ;;    through to etags. Disable it: after a genuine .envrc/flake change, run
+  ;;    `envrc-reload' and then `lsp-workspace-restart' by hand.
+  (advice-add '+direnv--restart-lsp-servers-a :override #'ignore)
 
-  (defun jr/envrc--comparable-env (result)
-    "RESULT from `direnv export json', minus direnv's own bookkeeping vars."
-    (sort (seq-remove (lambda (kv) (string-prefix-p "DIRENV_" (car kv)))
-                      (copy-sequence result))
-          (lambda (a b) (string< (car a) (car b)))))
+  ;; 7. With the 2s cap from (1), a slow flake export continues async while
+  ;;    `lsp-deferred' starts the server with the pre-direnv `exec-path': no
+  ;;    gopls, so lsp-mode offers to `go install' it, which then fails on a
+  ;;    missing gcc. And a failed export is cached as `error' for the env dir,
+  ;;    so every later buffer re-uses the failure. Retry a cached error when a
+  ;;    file is visited (not for apheleia/diff-hl scratch buffers), and hold
+  ;;    `lsp' until this buffer's export has landed.
+  (defun jr/envrc--retry-cached-error (&rest _)
+    "Re-run direnv for a file buffer whose env dir last exported with an error."
+    (when-let* ((buffer-file-name)
+                (dir (envrc--find-env-dir))
+                (buf (get-buffer (envrc--direnv-buffer-name dir))))
+      (with-current-buffer buf
+        (when (eq envrc--direnv-status 'error)
+          (setq envrc--direnv-status nil)))))
+  (advice-add 'envrc--get-current-env-or-run-direnv
+              :before #'jr/envrc--retry-cached-error)
 
-  (defun jr/direnv--restart-lsp-only-on-change-a (fn status)
-    "Call FN (Doom's LSP restart) for STATUS only if the env really changed."
-    (if (not (eq status 'success))
-        (funcall fn status)
-      (let ((env (jr/envrc--comparable-env envrc--direnv-result)))
-        (unless (equal env jr/envrc--lsp-env)
-          (setq jr/envrc--lsp-env env)
-          (funcall fn status)))))
-  (advice-add '+direnv--restart-lsp-servers-a
-              :around #'jr/direnv--restart-lsp-only-on-change-a))
+  (defvar-local jr/envrc--lsp-pending nil
+    "Non-nil when `lsp' was held back until direnv finishes for this buffer.")
+
+  (defun jr/envrc--hold-lsp-a (fn &rest args)
+    "Call FN (`lsp') with ARGS only once this buffer's direnv env is applied."
+    (if (and (bound-and-true-p envrc-mode)
+             (or envrc--running (eq envrc--status 'error)))
+        (setq jr/envrc--lsp-pending t)
+      (apply fn args)))
+  (advice-add 'lsp :around #'jr/envrc--hold-lsp-a)
+
+  (defun jr/envrc--start-held-lsp-a (buf &rest _)
+    "Start the `lsp' held back in BUF once its direnv export succeeded."
+    (when (buffer-live-p buf)
+      (with-current-buffer buf
+        (when (and jr/envrc--lsp-pending
+                   (not envrc--running)
+                   (not (eq envrc--status 'error)))
+          (setq jr/envrc--lsp-pending nil)
+          (lsp-deferred)))))
+  (advice-add 'envrc--apply :after #'jr/envrc--start-held-lsp-a))
 
 (provide 'config-direnv)
 ;;; config-direnv.el ends here
