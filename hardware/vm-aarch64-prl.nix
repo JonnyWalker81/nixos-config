@@ -19,6 +19,9 @@
   fileSystems."/boot" = {
     device = "/dev/disk/by-label/boot";
     fsType = "vfat";
+    # Keep the ESP (and systemd-boot's random-seed on it) private; bootctl in
+    # systemd 260 flags a world-readable /boot as a security hole.
+    options = [ "fmask=0077" "dmask=0077" ];
   };
 
   swapDevices = [ ];
