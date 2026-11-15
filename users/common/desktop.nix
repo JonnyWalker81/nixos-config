@@ -199,6 +199,12 @@
         "class_g = 'xmobar'"
         "class_g = 'dwm'"
         "class_g = 'slop'"
+        # Ghostty is semi-transparent (background-opacity = 0.95), so every
+        # scroll repaints the whole window and forces picom to re-run a
+        # multi-pass dual_kawase blur behind it. Over Parallels' virgl that
+        # is slow enough to make scrolling visibly choppy. Verified by A/B
+        # test: disabling blur alone restored smooth scrolling.
+        "class_g = 'com.mitchellh.ghostty'"
       ];
 
       # Shadows
