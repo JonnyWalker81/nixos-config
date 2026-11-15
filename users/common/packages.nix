@@ -68,6 +68,7 @@
     pkgs.typescript-language-server
     pkgs.sqls
     pkgs.yazi
+    pkgs.superfile
 
     pkgs.claude-code
     pkgs.opencode
