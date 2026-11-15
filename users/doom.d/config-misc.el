@@ -296,7 +296,8 @@
     (setq consult-toggle-preview-orig consult--preview-function
           consult--preview-function #'ignore)))
 
-(define-key vertico-map (kbd "C-.") #'consult-toggle-preview)
+(after! vertico
+  (define-key vertico-map (kbd "C-.") #'consult-toggle-preview))
 
 ;; ----------------------------------------------------------------------------
 ;; Code Review Mode
