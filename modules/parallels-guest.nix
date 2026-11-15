@@ -4,7 +4,6 @@ with lib;
 
 let
   prl-tools = config.hardware.parallels.package;
-  aarch64 = pkgs.stdenv.hostPlatform.system == "aarch64-linux";
 
 in {
 
@@ -64,13 +63,10 @@ EOF
     # For driverless Parallels Tools 26.1+, extraModulePackages may be empty
     boot.extraModulePackages = [ prl-tools ];
 
-    # Load kernel modules:
-    # - virtio-vsock modules for driverless Parallels Tools 26.1+
-    # - prl_notifier only on aarch64 (for older versions if modules exist)
-    boot.kernelModules = [
-      "vhost_vsock"
-      "vmw_vsock_virtio_transport_common"
-    ] ++ optional aarch64 "prl_notifier";
+    # virtio-vsock modules for driverless Parallels Tools 26.1+. The old
+    # prl_notifier module is no longer shipped, so requesting it only made
+    # systemd-modules-load log "Failed to find module" on every boot.
+    boot.kernelModules = [ "vhost_vsock" "vmw_vsock_virtio_transport_common" ];
 
     services.timesyncd.enable = false;
 
