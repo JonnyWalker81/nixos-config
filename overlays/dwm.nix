@@ -9,8 +9,8 @@ final: prev: {
     src = prev.fetchFromGitHub {
       owner = "JonnyWalker81";
       repo = "dwm";
-      rev = "e6c8344986bfa6f50e615c9480dae3d15d3f79bb";
-      sha256 = "sha256-Ty1USKsyNZgDZhlQCw1YRjzrQCVEXMDAetLcdwMyOlo=";
+      rev = "f40f30a7b2366c4b7ff45f91f8ec1f5b4c4a4806";
+      sha256 = "sha256-Rvhif292Zlj6s0kc1Nf1cgrIuHkwDkl8QMUy7jl6s9g=";
     };
 
     # config.mk uses pkg-config for NixOS compatibility
