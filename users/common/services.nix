@@ -15,9 +15,7 @@
   # with "unrecognised flag" on every run. See machines/darwin-shared.nix.
   nix.gc = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
     automatic = true;
-    # `frequency`, NOT `dates`: this repo pins home-manager release-25.05, where
-    # the `dates` rename has not landed yet and would be an eval error.
-    frequency = "daily";
+    dates = "daily";
     randomizedDelaySec = "45min";
     # Load-bearing: `options` defaults to null, which runs a bare
     # nix-collect-garbage that deletes zero generations.

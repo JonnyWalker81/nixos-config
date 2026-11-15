@@ -5,7 +5,7 @@
 # Rotates the desktop wallpaper among a curated set of dark backgrounds that
 # harmonize with the DWM "Tokyo Night" palette (see ~/Repositories/dwm/config.h).
 # Idempotently downloads the set on first run, then picks a random image and
-# applies it via feh (X11 / DWM) and/or swww (Wayland / Hyprland).
+# applies it via feh (X11 / DWM) and/or awww (Wayland / Hyprland).
 #
 # Usage:
 #   wallpaper-rotate.sh          # rotate once
@@ -65,14 +65,14 @@ apply_wallpaper() {
 	ln -sf "$img" "$CURRENT_LINK"
 	echo "$img" >"$STATE_FILE"
 
-	# Wayland (Hyprland) via swww.
-	if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v swww >/dev/null 2>&1; then
-		pgrep -x swww-daemon >/dev/null 2>&1 || {
-			swww-daemon &
+	# Wayland (Hyprland) via awww.
+	if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v awww >/dev/null 2>&1; then
+		pgrep -x awww-daemon >/dev/null 2>&1 || {
+			awww-daemon &
 			sleep 1
 		}
-		swww img "$img" --transition-type fade --transition-duration 2 &&
-			echo "wallpaper-rotate: swww -> $(basename "$img")"
+		awww img "$img" --transition-type fade --transition-duration 2 &&
+			echo "wallpaper-rotate: awww -> $(basename "$img")"
 	fi
 
 	# X11 (DWM/XMonad/awesome) via feh.

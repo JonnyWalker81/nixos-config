@@ -17,9 +17,9 @@ final: prev: {
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.pkg-config ];
 
     buildInputs = (old.buildInputs or [ ]) ++ [
-      prev.xorg.libX11
-      prev.xorg.libXft
-      prev.xorg.libXinerama
+      prev.libx11
+      prev.libxft
+      prev.libxinerama
       prev.freetype
       prev.fontconfig
     ];

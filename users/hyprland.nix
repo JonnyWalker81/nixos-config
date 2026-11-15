@@ -190,7 +190,7 @@ with lib;
           exec-once = $POLKIT_BIN
           exec-once = dbus-update-activation-environment --systemd --all
           exec-once = systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
-          exec-once = swww init
+          exec-once = awww-daemon
           exec-once = sleep 1 && /home/cipher/nixos-config/scripts/setup-wallpaper.sh
           exec-once = swaync
           exec-once = wl-paste --type text --watch cliphist store

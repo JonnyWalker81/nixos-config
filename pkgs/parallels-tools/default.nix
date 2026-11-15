@@ -1,7 +1,7 @@
 # Credit: https://github.com/wegank/nixos-config/tree/main/hardware/parallels-unfree
-{ stdenv, lib, makeWrapper, p7zip, gawk, util-linux, xorg, glib, dbus-glib, zlib
-, kernel, libsOnly ? false, fetchurl, undmg, perl, autoPatchelfHook, gnome2
-, fuse, }:
+{ stdenv, lib, makeWrapper, p7zip, gawk, util-linux, libx11, libxcomposite
+, libxext, libxi, libxinerama, libxrandr, glib, dbus-glib, zlib, kernel
+, libsOnly ? false, fetchurl, undmg, perl, autoPatchelfHook, gnome2, fuse, }:
 
 stdenv.mkDerivation rec {
   version = "26.4.0-57513"; # Driverless version with virtio-vsock (matches host build)
@@ -25,10 +25,9 @@ stdenv.mkDerivation rec {
     ++ lib.optionals (!libsOnly) [ makeWrapper ]
     ++ kernel.moduleBuildDependencies;
 
-  buildInputs = with xorg;
-    [ libXrandr libXext libX11 libXcomposite libXinerama ]
+  buildInputs = [ libxrandr libxext libx11 libxcomposite libxinerama ]
     ++ lib.optionals (!libsOnly) [
-      libXi
+      libxi
       glib
       dbus-glib
       zlib
@@ -36,7 +35,7 @@ stdenv.mkDerivation rec {
       fuse
     ];
 
-  runtimeDependencies = [ glib xorg.libXrandr gnome2.GConf ];
+  runtimeDependencies = [ glib libxrandr gnome2.GConf ];
 
   inherit libsOnly;
 
@@ -119,7 +118,7 @@ stdenv.mkDerivation rec {
           if test -f "$out/bin/$tool"; then
             wrapProgram "$out/bin/$tool" \
               --prefix LD_LIBRARY_PATH ':' "${
-                lib.makeLibraryPath [ glib gnome2.GConf xorg.libXrandr ]
+                lib.makeLibraryPath [ glib gnome2.GConf libxrandr ]
               }"
           fi
         done

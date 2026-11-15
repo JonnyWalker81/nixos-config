@@ -202,7 +202,7 @@
 
       displayManager = {
         sessionCommands = ''
-          ${pkgs.xorg.xset}/bin/xset r rate 300 60 || true
+          ${pkgs.xset}/bin/xset r rate 300 60 || true
         '';
       };
     };

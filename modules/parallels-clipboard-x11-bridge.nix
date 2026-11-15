@@ -51,7 +51,7 @@ in
     # Install utility scripts for clipboard diagnostics
     environment.systemPackages = with pkgs; [
       xclip
-      xorg.xhost
+      xhost
       (pkgs.writeShellScriptBin "fix-parallels-clipboard" ''
         #!/usr/bin/env bash
         echo "Restarting Parallels clipboard service..."

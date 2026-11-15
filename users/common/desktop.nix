@@ -9,6 +9,9 @@
   programs.firefox = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
     package = pkgs.firefox;
     enable = true;
+    # HM 26.05 moves the default to $XDG_CONFIG_HOME/mozilla/firefox for new
+    # stateVersions. Pin the existing profile location so a move is deliberate.
+    configPath = ".mozilla/firefox";
     profiles = {
       default = {
         id = 0;

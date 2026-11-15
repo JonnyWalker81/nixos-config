@@ -22,6 +22,24 @@ in
   # Launch several Claude Code instances at once inside a herdr session
   herd-claude = final.callPackage ../pkgs/herd-claude.nix { };
 
+  # nixos-26.05 ships pgadmin4 9.14, whose reverse-engineered-SQL ("resql") tests
+  # fail: the test PostgreSQL reports an extra `pg_attver` column option that the
+  # SQL fixtures do not expect. Test-only, but it leaves pgadmin4 uncached and
+  # unbuildable on aarch64-linux. Skip just that suite (pgadmin/utils/route.py
+  # appends it to every --pkg run unless `resql` is excluded); the browser suite
+  # still runs. Switches itself off once the channel moves past 9.14.
+  pgadmin4 =
+    if prev.pgadmin4.version == "9.14" then
+      prev.pgadmin4.overridePythonAttrs (old: {
+        checkPhase =
+          builtins.replaceStrings
+            [ "--pkg browser --exclude " "python regression/runtests.py --pkg resql" ]
+            [ "--pkg browser --exclude resql," "" ]
+            old.checkPhase;
+      })
+    else
+      prev.pgadmin4;
+
   # Override all kernel package sets to use our custom prl-tools
   linuxPackages = extendKernelPackages prev.linuxPackages;
   linuxPackages_6_6 = extendKernelPackages prev.linuxPackages_6_6;

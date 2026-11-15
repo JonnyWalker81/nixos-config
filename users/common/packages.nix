@@ -150,7 +150,7 @@
     pkgs.wl-clipboard # Essential for Wayland clipboard
     pkgs.maim # Screenshot tool (X11, Linux-only)
     pkgs.xclip # Essential for X11 clipboard compatibility
-    pkgs.swww
+    pkgs.awww
     pkgs.wofi
     pkgs.cliphist # Clipboard history manager
     pkgs.grim
