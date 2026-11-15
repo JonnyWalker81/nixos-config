@@ -136,6 +136,27 @@
     pkgs.google-chrome # official arm64 Linux build (unfree)
     pkgs.fastfetch
 
+    # CLI tools that used to be `cargo install`ed into ~/.cargo/bin. Those
+    # binaries' ELF interpreter is a store glibc, so every nixpkgs upgrade + GC
+    # left them failing with a bare "No such file or directory".
+    pkgs.atuin
+    pkgs.cargo-cache
+    pkgs.cargo-generate
+    pkgs.cargo-insta
+    pkgs.gex
+    pkgs.helix
+    pkgs.oxdraw
+    pkgs.presenterm
+    pkgs.libossp_uuid # `uuid` (v4: `uuid -v4`); kodumaro-uuid-cli isn't packaged
+    inputs.query-crafter.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # `qc` short name: the extra [[bin]] only exists in query-crafter's
+    # uncommitted local work, not in the pushed revision this flake builds.
+    (pkgs.writeShellScriptBin "qc" ''
+      exec ${
+        inputs.query-crafter.packages.${pkgs.stdenv.hostPlatform.system}.default
+      }/bin/query-crafter "$@"
+    '')
+
     # Omarchy-style DWM/X11 desktop tools
     pkgs.sxhkd # Super-key hotkey daemon (Omarchy binds; DWM keeps Alt/Mod1)
     pkgs.xdotool # command menu fires DWM Alt-chords (togglegaps/togglebar)
