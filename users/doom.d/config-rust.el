@@ -240,7 +240,7 @@
               (when (re-search-forward "members = \\[\\([^]]+\\)\\]" nil t)
                 (let ((members-str (match-string 1)))
                   (mapcar (lambda (s) (string-trim s "\"" "\""))
-                          (split-string members-str ","))))))))))
+                          (split-string members-str ",")))))))))))
 
 ;; Load advanced features
 (load! "config-rust-advanced")
