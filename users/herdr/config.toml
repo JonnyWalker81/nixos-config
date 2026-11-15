@@ -18,9 +18,113 @@ version_check = false
 manifest_check = false
 
 [keys]
-# Cycle the agent list in the left sidebar. Both are unset by default, so
-# there is no way to walk the agents without the mouse or the picker.
-# Uses the literal "[" / "]" characters -- the named forms "bracketleft" /
-# "bracketright" are rejected by herdr's keybinding parser.
-previous_agent = "prefix+["
-next_agent = "prefix+]"
+# ctrl+space, the prefix most tmux users mean when they say "space prefix".
+#
+# A BARE space does not work, in herdr or in tmux. Verified against tmux 3.5a:
+# `set -g prefix Space` is accepted and the prefix does function, but at human
+# typing speed "echo AAA BBB" arrives as "echoAABB" -- every space enters
+# prefix mode and eats the character after it. (Pasting is unaffected: tmux's
+# assume-paste-time defaults to 1ms and skips key bindings for fast bursts.
+# herdr has no equivalent option, so it would be worse here, not better.)
+#
+# If the macOS host ever swallows ctrl+space for input-source switching the way
+# it swallows Super, fall back to "f12" -- nothing else claims it.
+prefix = "ctrl+space"
+
+# Walk the agent list in the left sidebar. Unset by default, so without these
+# there is no way to move through the agents except the mouse or the picker.
+#
+# Prefix-free and on the home row: this is the motion you make most, and
+# prefix+[ / prefix+] cost two keys plus a pinky reach to the far right for it.
+# The sidebar is a VERTICAL list, so j/k = down/up -- the same mental model as
+# herdr's own prefix+j/k pane focus and dwm's Alt+j/k focusstack. Tab cycling
+# below stays on n/p because the tab bar is horizontal; direction of the key
+# matches the orientation of the thing it moves through.
+#
+# Verified free at every layer: ghostty's defaults only claim ctrl+alt+arrows
+# and ctrl+alt+shift+j, and dwm compares modifier masks with exact equality
+# (CLEANMASK(keys[i].mod) == CLEANMASK(ev->state)) so ctrl+alt+j can never
+# reach its Alt+j binding.
+#
+# NB: the named forms "bracketleft"/"bracketright" are rejected outright by
+# herdr's parser -- `herdr config check` does report invalid key names, even
+# though it stays silent about two actions sharing one binding.
+previous_agent = "ctrl+alt+k"
+next_agent = "ctrl+alt+j"
+
+# --- Multi-agent navigation ---
+#
+# Three separate indexed families, none of which overlap:
+#   prefix+1..9        switch_tab       (default) -- one Claude per tab
+#   prefix+shift+1..9  switch_workspace          -- one project per workspace
+#   prefix+alt+1..9    focus_agent               -- agent N anywhere at all
+# focus_agent is the one that ignores which workspace/tab you are in, which is
+# what makes it useful once herd-claude has spread agents across several.
+focus_agent = "prefix+alt+1..9"
+switch_workspace = "prefix+shift+1..9"
+
+# Bounce between the last two panes. Deliberately NOT prefix+tab: that is
+# already cycle_pane_next, and `herdr config check` does not flag duplicate
+# bindings, so the collision would be silent. prefix+a is free.
+last_pane = "prefix+a"
+
+# Prefix-free, because walking agents is the move you make every few seconds
+# and a two-key sequence for it gets old fast. ctrl+alt is the only family
+# herdr's docs call reliably free; n/p avoid the claimed chords (arrows, t,
+# F1..F12, l/a/s/u) and dwm only uses ControlMask on the tag digits.
+#
+# Trade-off: this REPLACES the prefix+n / prefix+p defaults rather than adding
+# to it -- each action takes a single binding. prefix+1/2/3 still works.
+next_tab = "ctrl+alt+n"
+previous_tab = "ctrl+alt+p"
+
+# ---------------------------------------------------------------------------
+# dwm / X11 integration
+#
+# Division of labour: herdr tiles terminals (panes, tabs, agent state), dwm
+# tiles windows. One X window per herdr *session*, one session per dwm tag --
+# see scripts/herdr-dwm.sh.
+#
+# Do NOT tile two herdr TUI windows onto the same session. herdr has no
+# tmux-style clamp to the smallest attached client; the last client to resize
+# wins, so the smaller window renders against the wrong geometry. Use separate
+# named sessions (fully isolated: own server, own socket) instead.
+#
+# herdr's prefix is ctrl+b and dwm's MODKEY is Mod1 (Alt), so the two never
+# collide. If you ever add prefix-free bindings, herdr's docs single out
+# ctrl+alt as the only reliably-free family -- but avoid ctrl+alt+arrows,
+# ctrl+alt+t and ctrl+alt+F1..F12 (Linux VT switching).
+# ---------------------------------------------------------------------------
+
+[ui]
+# dwm's bar and `rofi -show window` (Alt+w) both read the X window title, so
+# this is how an agent changing state becomes visible without focusing herdr.
+# Tokens: {hostname} {workspace} {tab} {pane} {terminal_title}.
+window_title = "herdr {workspace}/{tab}"
+
+# dwm already draws the window border and we never mouse-scroll the panes,
+# so reclaim the rows/columns herdr would otherwise spend on its own chrome.
+hide_tab_bar_when_single_tab = true
+pane_outer_borders = false
+pane_scrollbars = false
+
+# Sidebar becomes an attention queue rather than a list grouped by space:
+# whoever is blocked floats to the top. This is the setting that makes running
+# several agents feel like herding rather than polling.
+agent_panel_sort = "priority"
+
+# Distinct glyphs per state instead of colour-only dots -- easier to read at a
+# glance on the scaled 4K panel, and it survives the Parallels colour handling.
+status_indicators = "symbols"
+
+[ui.toast]
+# dwm has no tray, systray or notification area of its own. "system" shells
+# out to notify-send (verified present in the 0.9.0 binary), which
+# swaynotificationcenter picks up. Without this a blocked agent is invisible
+# whenever the herdr window sits on another tag.
+delivery = "system"
+delay_seconds = 1
+
+[ui.sound]
+# Audible cue when an agent finishes or needs input in a background workspace.
+enabled = true
