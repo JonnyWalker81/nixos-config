@@ -331,6 +331,10 @@
   services.openssh.settings.PasswordAuthentication = true;
   services.openssh.settings.PermitRootLogin = "no";
 
+  # Tailscale: runs tailscaled and puts the `tailscale` CLI on PATH.
+  # Joining the tailnet is a one-time `sudo tailscale up` after the switch.
+  services.tailscale.enable = true;
+
   # Disable the firewall since we're in a VM and we want to make it
   # easy to visit stuff in here. We only use NAT networking anyways.
   networking.firewall.enable = false;
