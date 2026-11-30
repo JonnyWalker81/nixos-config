@@ -288,6 +288,10 @@
            :files ("*.el")))
 (package! sql-indent)       ; Better SQL indentation
 
+;; Pull-request-style review of a git diff (file tree, viewed marks, comment threads)
+(package! diff-review
+  :recipe (:host github :repo "xiaoxinghu/diff-review"))
+
 ;; Jira integration (OrgLife hybrid) — pure elisp; pulls request/dash/s transitively
 (package! org-jira)
 

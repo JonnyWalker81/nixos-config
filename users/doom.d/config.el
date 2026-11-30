@@ -261,6 +261,8 @@
 (load! "config-uuid")
 (message "Loading config-git-utils...")
 (load! "config-git-utils")
+(message "Loading config-diff-review...")
+(load! "config-diff-review")
 
 (message "Doom config loaded successfully!")
 ;;; config.el ends here
