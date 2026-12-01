@@ -61,6 +61,15 @@
 
     pkgs.difftastic
     pkgs.nixd
+
+    # Spell-checking stack for Emacs jinx (compiles jinx-mod against libenchant
+    # at runtime). pkg-config lets jinx discover enchant's headers/libs from
+    # the Nix store instead of falling back to /usr/{local,}/include paths that
+    # don't exist on macOS.
+    pkgs.pkg-config
+    pkgs.enchant
+    pkgs.hunspell
+    pkgs.hunspellDicts.en-us
     pkgs.luaformatter
     pkgs.lua-language-server
     pkgs.stylua
@@ -103,15 +112,12 @@
     pkgs.lsof
     pkgs.gnupg
     pkgs.pinentry-all
-    pkgs.hunspell
-    pkgs.hunspellDicts.en-us
     pkgs.croc
     pkgs.bottom
     pkgs.kubernetes-helm
     pkgs.unzip
     pkgs.lapce
     pkgs.terraform
-    pkgs.enchant
     pkgs.gh
 
     pkgs.sqlite

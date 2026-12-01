@@ -67,6 +67,31 @@
       (exec-path-from-shell-copy-env "RUSTUP_HOME")
       (exec-path-from-shell-copy-env "CARGO_HOME")))
 
+;; Jinx compiles jinx-mod.dylib against libenchant the first time global-jinx-mode
+;; activates. GUI Emacs (launched from /Applications) doesn't inherit the user's
+;; shell PATH, and Nix hides enchant's enchant-2.pc in a separate -dev output
+;; that isn't linked into any profile. Ensure the make subprocess can find both.
+(let* ((home (expand-file-name "~"))
+       (nix-bins (seq-filter
+                  #'file-directory-p
+                  (list (concat home "/.local/state/nix/profiles/home-manager/home-path/bin")
+                        (concat home "/.nix-profile/bin")
+                        "/run/current-system/sw/bin"
+                        "/nix/var/nix/profiles/default/bin"))))
+  (dolist (p (reverse nix-bins))
+    (unless (member p (split-string (or (getenv "PATH") "") ":"))
+      (setenv "PATH" (concat p ":" (or (getenv "PATH") ""))))
+    (add-to-list 'exec-path p))
+  (let* ((pc-dirs (file-expand-wildcards "/nix/store/*-enchant-*-dev/lib/pkgconfig"))
+         (pc-dir (car (last (sort pc-dirs #'string<)))))
+    (when pc-dir
+      (let ((cur (getenv "PKG_CONFIG_PATH")))
+        (unless (and cur (string-match-p (regexp-quote pc-dir) cur))
+          (setenv "PKG_CONFIG_PATH"
+                  (concat pc-dir (if (and cur (not (string-empty-p cur)))
+                                     (concat ":" cur)
+                                   ""))))))))
+
 ;; Tree-sitter extra load path
 (add-to-list 'treesit-extra-load-path "~/.tree-sitter/bin")
 
