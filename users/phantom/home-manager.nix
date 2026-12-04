@@ -100,6 +100,14 @@ in {
   home.sessionPath = lib.mkIf isDarwin
     [ "$HOME/.local/state/nix/profiles/home-manager/home-path/bin" ];
 
+  # Expose the Rex CLI (shipped inside Rex Beta.app) on PATH. The `Current`
+  # symlink is maintained by the Rex app, so mkOutOfStoreSymlink keeps this
+  # pointing at whatever version is installed without a rebuild.
+  home.file.".local/bin/rex" = lib.mkIf isDarwin {
+    source = config.lib.file.mkOutOfStoreSymlink
+      "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+  };
+
   # macOS-specific services (disable Linux systemd services)
   systemd.user.services = lib.mkIf isDarwin (lib.mkForce { });
 
