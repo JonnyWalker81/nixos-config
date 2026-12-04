@@ -64,18 +64,17 @@ in {
     pbcopy = lib.mkForce "pbcopy"; # Use native macOS pbcopy
     pbpaste = lib.mkForce "pbpaste"; # Use native macOS pbpaste
 
-    # Use nixvim from home-manager
-    nvim = lib.mkForce
-      "$HOME/.local/state/nix/profiles/home-manager/home-path/bin/nvim";
-    vim = lib.mkForce
-      "$HOME/.local/state/nix/profiles/home-manager/home-path/bin/nvim";
+    # Point `vim` at the nixvim wrapper. On Darwin, home-manager uses
+    # `useUserPackages=false` and installs home.packages into ~/.nix-profile
+    # via `nix profile`, so that's where the real nvim binary lives.
+    vim = lib.mkForce "$HOME/.nix-profile/bin/nvim";
   };
 
   # macOS-specific packages (in addition to common.nix)
   home.packages = lib.mkIf isDarwin (with pkgs; [
     # macOS-specific development tools
     rectangle # Window management
-    neovim # Use regular neovim on Darwin (nixvim has wayland deps)
+    nixvim # Neovim built from the cipher-nixvim flake input
 
     # Native macOS alternatives to Linux tools
     # (common.nix handles the platform-agnostic tools)
@@ -96,9 +95,12 @@ in {
     # SSH_AUTH_SOCK is managed by macOS launchd
   };
 
-  # Ensure home-manager bin is in PATH before homebrew
-  home.sessionPath = lib.mkIf isDarwin
-    [ "$HOME/.local/state/nix/profiles/home-manager/home-path/bin" ];
+  # Ensure home-manager-installed packages are found before homebrew.
+  # On Darwin we use useUserPackages=false, so home.packages land in
+  # ~/.nix-profile via `nix profile install` — not in the home-manager
+  # state profile. Pointing PATH there avoids shadowing with a stale
+  # home-manager-path/bin that `nix profile` never updates.
+  home.sessionPath = lib.mkIf isDarwin [ "$HOME/.nix-profile/bin" ];
 
   # Expose the Rex CLI (shipped inside Rex Beta.app) on PATH. The `Current`
   # symlink is maintained by the Rex app, so mkOutOfStoreSymlink keeps this

@@ -148,9 +148,14 @@ in {
       source ${pkgs.zsh-vi-mode}/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh
       eval "$(${zoxideBin} init zsh)"
 
-      # Prepend home-manager bin to PATH for Darwin
+      # Prepend home-manager bin to PATH for Darwin so HM-installed
+      # packages beat homebrew. On Darwin we use useUserPackages=false,
+      # which routes home.packages into ~/.nix-profile (via nix profile).
+      # The old .local/state/nix/profiles/home-manager/home-path tree is
+      # never refreshed under that scheme, so prepending it masked HM
+      # packages (notably the nixvim-wrapped `nvim`) behind a stale copy.
       if [[ "$(uname)" == "Darwin" ]]; then
-        export PATH="$HOME/.local/state/nix/profiles/home-manager/home-path/bin:$PATH"
+        export PATH="$HOME/.nix-profile/bin:$PATH"
 
         # macOS SSH agent setup - use the system SSH agent
         # The SSH agent on macOS is managed by launchd and the socket is dynamic
