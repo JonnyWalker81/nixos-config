@@ -916,11 +916,11 @@
         "nixvim": "nixvim_2"
       },
       "locked": {
-        "lastModified": 1796247154,
-        "narHash": "sha256-EPX51P7G+JJejktpPDm/H1Vvqn5/Cbwwkf6+ql+I+FE=",
+        "lastModified": 1796439281,
+        "narHash": "sha256-uCQi0YZPTlGS2UY4ZbIe+0KiNVVbF6AfTXV1tJ0tf7s=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "55bdf895a31f256eded364912aefb611110c62cd",
+        "rev": "86ee2660640c0d6bd182bc192ec4ba7a1379c863",
         "type": "github"
       },
       "original": {
