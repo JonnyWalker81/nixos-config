@@ -156,11 +156,15 @@ local PEERS = {
   },
 }
 
--- Cache this server's own host_id so we can tell "this peer is self".
-local SELF_HOST_ID
-do
+-- This server's own host_id, resolved lazily on first use.
+-- rex.call is not allowed at config-load time, so we can't resolve at
+-- startup. Cached after the first successful call.
+local _self_host_id_cache
+local function self_host_id()
+  if _self_host_id_cache then return _self_host_id_cache end
   local s = rex.call("server.status")
-  if s then SELF_HOST_ID = s.host_id end
+  if s and s.host_id then _self_host_id_cache = s.host_id end
+  return _self_host_id_cache
 end
 
 -- Probe an endpoint's host_id (nil on failure/timeout).
@@ -196,7 +200,7 @@ end
 -- Returns "self" when the peer *is* this server, a URL string otherwise,
 -- or nil when the peer is unreachable from here.
 local function resolve_peer(peer, socket_by_host_id)
-  if peer.host_id == SELF_HOST_ID then return "self" end
+  if peer.host_id == self_host_id() then return "self" end
   if socket_by_host_id[peer.host_id] then
     return socket_by_host_id[peer.host_id]
   end
@@ -368,7 +372,7 @@ rex.action{
       " (len=" .. tostring(want and #want or 0) .. ")")
 
     table.insert(lines, "--- canonical peers ---")
-    table.insert(lines, "SELF_HOST_ID = " .. tostring(SELF_HOST_ID))
+    table.insert(lines, "self_host_id() = " .. tostring(self_host_id()))
     local sockets = forwarded_socket_by_host_id()
     for hid, url in pairs(sockets) do
       table.insert(lines, "  socket[" .. hid .. "] = " .. url)
