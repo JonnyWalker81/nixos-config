@@ -29,7 +29,7 @@ rex.bind("ctrl+l", "pane.focus", { direction = "right" })
 -- queried via `rex -S <host>`; unreachable ones are skipped silently.
 -- Results are cached for a few seconds so repeated keypresses don't reshell.
 local session_cache = { list = nil, time = 0 }
-local SESSION_CACHE_TTL = 5    -- seconds
+local SESSION_CACHE_TTL = 3    -- seconds; short so Rex.app reconnects don't strand us
 local HOST_QUERY_TIMEOUT = 2   -- seconds per host
 
 -- rex.exec inherits a minimal PATH when Rex.app's server spawns it, so the
@@ -56,6 +56,104 @@ local EXEC_ENV = {
   PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
 }
 
+-- List remote-server endpoints reachable from Lua. Returns a list of
+-- URLs we can hand to `rex -S`. Two sources, in order:
+--   1. Live SSH tunnels Rex.app maintains at ~/Library/Application Support/rex/ssh/
+--      as hex-named .sock files (used for ssh:// hosts). Local unix sockets,
+--      fastest, no auth.
+--   2. Entries in `hosts.list` whose endpoint is NOT ssh:// (Tailscale
+--      direct, https://, tailnet://). These are reached by the hostname.
+local function list_remote_endpoints()
+  local endpoints = {}
+  local seen = {}
+
+  local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
+  local listing = rex.exec({ "/bin/ls", ssh_dir }, { env = EXEC_ENV })
+  if listing and listing.ok and listing.stdout then
+    local names = {}
+    for name in listing.stdout:gmatch("[^\n]+") do
+      if name:match("^%x+%.sock$") then table.insert(names, name) end
+    end
+    table.sort(names) -- stable order across keypresses
+    for _, name in ipairs(names) do
+      local url = "unix://" .. (ssh_dir .. "/" .. name):gsub(" ", "%%20")
+      if not seen[url] then seen[url] = true; table.insert(endpoints, url) end
+    end
+  end
+
+  local hosts = rex.call("hosts.list")
+  if hosts and hosts.hosts then
+    for _, h in ipairs(hosts.hosts) do
+      for _, ep in ipairs(h.endpoints or {}) do
+        if ep and ep ~= "" and not ep:match("^ssh://") and not seen[ep] then
+          seen[ep] = true
+          table.insert(endpoints, ep)
+        end
+      end
+    end
+  end
+
+  return endpoints
+end
+
+-- Derive this device's Mac-app label from the invoking client (ctx.client_id).
+-- Why ctx and not client.list: remote servers often have *several* clients
+-- labeled "Jonathan's MacBook Pro" — old disconnected reconnections that
+-- Rex still reports as "connected". Using ctx picks the exact app that
+-- fired the key, never a stale neighbor.
+local function want_label(ctx)
+  if ctx and ctx.client_id then
+    local r = rex.call("client.inspect", { client_id = ctx.client_id })
+    if r and r.client and r.client.info then
+      local lbl = r.client.info.label
+      if lbl and lbl ~= "" then return lbl end
+    end
+  end
+  -- Fallback for `rex do` script context where ctx is the CLI.
+  local cres = rex.call("client.list")
+  if cres and cres.clients then
+    local best, best_at
+    for _, c in ipairs(cres.clients) do
+      local info = c.info or {}
+      if info.kind == "app" and info.name == "Rex"
+         and c.connection_state == "connected" then
+        if not best_at or (c.connected_at or "") > best_at then
+          best = info.label; best_at = c.connected_at or ""
+        end
+      end
+    end
+    return best
+  end
+  return nil
+end
+
+-- Resolve the Mac-app client on a given server URL whose label matches
+-- `want` (the local device's label). Falls back to most-recently-connected
+-- Rex app if no label match is found.
+local function mac_client_on(server_url, want)
+  local r = rex.exec(
+    { REX_BIN, "-S", server_url, "client", "ls", "--json" },
+    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+  )
+  if not r or not r.ok or not r.stdout or r.stdout == "" then return nil end
+  local data = rex.json.decode(r.stdout)
+  if not data or not data.clients then return nil end
+
+  local best, best_at
+  for _, c in ipairs(data.clients) do
+    local info = c.info or {}
+    if info.kind == "app" and info.name == "Rex"
+       and c.connection_state == "connected" then
+      if want and info.label == want then return c.client_id end
+      if not best_at or (c.connected_at or "") > best_at then
+        best = c.client_id
+        best_at = c.connected_at or ""
+      end
+    end
+  end
+  return best
+end
+
 local function all_sessions()
   local now = os.time()
   if session_cache.list and (now - session_cache.time) < SESSION_CACHE_TTL then
@@ -63,62 +161,34 @@ local function all_sessions()
   end
 
   local result = {}
+  local seen_ids = {}
 
-  -- Local sessions first, in server order.
   local local_list = rex.call("session.list")
   if local_list and local_list.sessions then
     for _, s in ipairs(local_list.sessions) do
-      table.insert(result, { session_id = s.session_id, label = s.label, host = nil })
+      if not seen_ids[s.session_id] then
+        seen_ids[s.session_id] = true
+        table.insert(result, { session_id = s.session_id, label = s.label, host = nil })
+      end
     end
   end
 
-  -- Then every remote server reachable via a live SSH tunnel. Rex.app's
-  -- bundled server maintains these at ~/Library/Application Support/rex/ssh/
-  -- as hex-named .sock files; querying them bypasses SSH auth entirely.
-  -- For each remote, also resolve the Mac app's client-id so we can later
-  -- route session.select to the right client-server pair.
-  local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
-  local listing = rex.exec({ "/bin/ls", ssh_dir }, { env = EXEC_ENV })
-  if listing and listing.ok and listing.stdout then
-    for name in listing.stdout:gmatch("[^\n]+") do
-      if name:match("^%x+%.sock$") then
-        local path = ssh_dir .. "/" .. name
-        local url  = "unix://" .. path:gsub(" ", "%%20")
-
-        -- Find the Mac app client on this remote server.
-        local mac_client_id
-        local cres = rex.exec(
-          { REX_BIN, "-S", url, "client", "ls", "--json" },
-          { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
-        )
-        if cres and cres.ok and cres.stdout and cres.stdout ~= "" then
-          local cdata = rex.json.decode(cres.stdout)
-          if cdata and cdata.clients then
-            for _, c in ipairs(cdata.clients) do
-              local info = c.info or {}
-              if info.kind == "app" and info.name == "Rex" then
-                mac_client_id = c.client_id
-                break
-              end
-            end
-          end
-        end
-
-        local sres = rex.exec(
-          { REX_BIN, "-S", url, "api", "call", "session.list" },
-          { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
-        )
-        if sres and sres.ok and sres.stdout and sres.stdout ~= "" then
-          local decoded = rex.json.decode(sres.stdout)
-          if decoded and decoded.sessions then
-            for _, s in ipairs(decoded.sessions) do
-              table.insert(result, {
-                session_id    = s.session_id,
-                label         = s.label,
-                host          = url,
-                mac_client_id = mac_client_id,
-              })
-            end
+  for _, endpoint in ipairs(list_remote_endpoints()) do
+    local sres = rex.exec(
+      { REX_BIN, "-S", endpoint, "api", "call", "session.list" },
+      { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+    )
+    if sres and sres.ok and sres.stdout and sres.stdout ~= "" then
+      local decoded = rex.json.decode(sres.stdout)
+      if decoded and decoded.sessions then
+        for _, s in ipairs(decoded.sessions) do
+          if not seen_ids[s.session_id] then
+            seen_ids[s.session_id] = true
+            table.insert(result, {
+              session_id = s.session_id,
+              label      = s.label,
+              host       = endpoint,
+            })
           end
         end
       end
@@ -138,9 +208,12 @@ end
 
 -- Custom action: switch to the Nth entry in the aggregated session list.
 -- Local sessions: queue session.select on the calling (local) client.
--- Remote sessions: shell out to the remote server with the Mac app's
--- client-id on that server, so session.select resolves correctly. Needs
--- Remote Control enabled on Rex.app.
+-- Remote sessions: resolve the Mac app's client-id on the owning server
+-- *fresh* each call (Rex.app reconnects change it), then route
+-- session.select there via `rex -S ... -C ... do`. Needs Remote Control
+-- enabled on Rex.app. If the mac client can't be resolved we invalidate
+-- the cache and bail silently rather than queueing locally (which would
+-- fail with "session not found on this server").
 rex.action{
   name = "session_goto",
   title = "Go to Session by Index",
@@ -150,17 +223,24 @@ rex.action{
     local sessions = all_sessions()
     local target = sessions[args.index]
     if not target or target.session_id == ctx.session_id then return end
-    if target.host and target.mac_client_id then
-      rex.exec({
-        REX_BIN,
-        "-S", target.host,
-        "-C", target.mac_client_id,
-        "do", "session.select",
-        "session_id=" .. target.session_id,
-      }, { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV })
-    else
+    if target.host == nil then
       rex.client.queue("session.select", { session_id = target.session_id })
+      return
     end
+    local mac = mac_client_on(target.host, want_label(ctx))
+    if not mac then
+      -- Endpoint likely went away; force a re-enumeration next press.
+      session_cache.list = nil
+      session_cache.time = 0
+      return
+    end
+    rex.exec({
+      REX_BIN,
+      "-S", target.host,
+      "-C", mac,
+      "do", "session.select",
+      "session_id=" .. target.session_id,
+    }, { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV })
   end,
 }
 
@@ -229,25 +309,42 @@ rex.action{
       end
     end
 
-    table.insert(lines, "--- forwarded sockets ---")
-    local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
-    local listing = rex.exec({ "/bin/ls", ssh_dir }, { env = EXEC_ENV })
-    if listing and listing.ok and listing.stdout then
-      for name in listing.stdout:gmatch("[^\n]+") do
-        if name:match("^%x+%.sock$") then
-          local path = ssh_dir .. "/" .. name
-          local url  = "unix://" .. path:gsub(" ", "%%20")
-          local r = rex.exec(
-            { REX_BIN, "-S", url, "api", "call", "session.list" },
-            { timeout = 5, env = EXEC_ENV }
-          )
-          table.insert(lines, string.format("socket=%s ok=%s code=%s",
-            name, tostring(r and r.ok), tostring(r and r.code)))
-          if r then
-            table.insert(lines, "  stdout: " .. tostring(r.stdout or ""):sub(1, 400))
-            table.insert(lines, "  stderr: " .. tostring(r.stderr or ""):sub(1, 400))
+    table.insert(lines, "--- want_label(ctx) ---")
+    local want = want_label(ctx)
+    table.insert(lines, "ctx.client_id = " .. tostring(ctx.client_id))
+    table.insert(lines, "want = " .. tostring(want) ..
+      " (len=" .. tostring(want and #want or 0) .. ")")
+
+    table.insert(lines, "--- remote endpoints ---")
+    for _, ep in ipairs(list_remote_endpoints()) do
+      local sres = rex.exec(
+        { REX_BIN, "-S", ep, "api", "call", "session.list" },
+        { timeout = 5, env = EXEC_ENV })
+      local mac = mac_client_on(ep, want)
+      table.insert(lines, string.format("endpoint=%s mac=%s sessions_ok=%s",
+        ep, tostring(mac), tostring(sres and sres.ok)))
+      -- Show every connected Rex-app client on this endpoint with its label,
+      -- so we can compare byte-for-byte against `want`.
+      local cres = rex.exec(
+        { REX_BIN, "-S", ep, "client", "ls", "--json" },
+        { timeout = 3, env = EXEC_ENV })
+      if cres and cres.ok and cres.stdout and cres.stdout ~= "" then
+        local cdata = rex.json.decode(cres.stdout)
+        if cdata and cdata.clients then
+          for _, c in ipairs(cdata.clients) do
+            local info = c.info or {}
+            if info.kind == "app" and info.name == "Rex"
+               and c.connection_state == "connected" then
+              local lbl = info.label or ""
+              table.insert(lines, string.format(
+                "  candidate id=%s label=%q len=%d equal_to_want=%s",
+                c.client_id, lbl, #lbl, tostring(want and lbl == want)))
+            end
           end
         end
+      end
+      if sres then
+        table.insert(lines, "  sessions: " .. tostring(sres.stdout or ""):sub(1, 300))
       end
     end
 
