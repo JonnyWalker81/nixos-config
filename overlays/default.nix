@@ -22,6 +22,9 @@ in
   # Launch several Claude Code instances at once inside a herdr session
   herd-claude = final.callPackage ../pkgs/herd-claude.nix { };
 
+  # Carbonyl: Chromium-based terminal web browser, prebuilt upstream binary.
+  carbonyl = final.callPackage ../pkgs/carbonyl.nix { };
+
   # nixos-26.05 ships pgadmin4 9.14, whose reverse-engineered-SQL ("resql") tests
   # fail: the test PostgreSQL reports an extra `pg_attver` column option that the
   # SQL fixtures do not expect. Test-only, but it leaves pgadmin4 uncached and

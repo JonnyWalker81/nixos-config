@@ -298,6 +298,7 @@
     [
       asciidoc
       cachix
+      carbonyl
       gnumake
       killall
       niv

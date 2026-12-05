@@ -88,6 +88,8 @@
     (if stdenv.hostPlatform.isDarwin then emacs-unstable else emacs)
     # Add Ghostty to system packages so it appears in /Applications/Nix Apps
     ghostty
+    # Carbonyl: Chromium-based web browser that runs in a terminal.
+    carbonyl
   ];
 
   # Fonts configuration for macOS
