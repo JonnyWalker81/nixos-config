@@ -264,14 +264,30 @@ local function invalidate_session_cache()
   session_cache.time = 0
 end
 
+-- Resolve this server's primary listener URL (used to route session.select
+-- for local-peer sessions through the same `rex -S ... -C ... do` path as
+-- remote-peer sessions). Cached after the first successful lookup.
+local _local_endpoint_cache
+local function local_server_endpoint()
+  if _local_endpoint_cache then return _local_endpoint_cache end
+  local s = rex.call("server.status")
+  if s and s.listeners then
+    for _, l in ipairs(s.listeners) do
+      if l.primary and l.endpoint then
+        _local_endpoint_cache = l.endpoint
+        return _local_endpoint_cache
+      end
+    end
+  end
+  return nil
+end
+
 -- Custom action: switch to the Nth entry in the aggregated session list.
--- Local sessions: queue session.select on the calling (local) client.
--- Remote sessions: resolve the Mac app's client-id on the owning server
--- *fresh* each call (Rex.app reconnects change it), then route
--- session.select there via `rex -S ... -C ... do`. Needs Remote Control
--- enabled on Rex.app. If the mac client can't be resolved we invalidate
--- the cache and bail silently rather than queueing locally (which would
--- fail with "session not found on this server").
+-- Unified path: always shell out to `rex -S endpoint -C mac-client do
+-- session.select`. For a local-peer target we use this server's own
+-- primary listener URL and ctx.client_id directly; for a remote-peer
+-- target we use the resolved peer endpoint and look up that server's
+-- Mac-app client-id by label. Needs Remote Control enabled on Rex.app.
 rex.action{
   name = "session_goto",
   title = "Go to Session by Index",
@@ -281,20 +297,24 @@ rex.action{
     local sessions = all_sessions()
     local target = sessions[args.index]
     if not target or target.session_id == ctx.session_id then return end
+
+    local endpoint, mac
     if target.host == nil then
-      rex.client.queue("session.select", { session_id = target.session_id })
-      return
+      -- Local-peer target: route through this server + this client.
+      endpoint = local_server_endpoint()
+      mac = ctx.client_id
+    else
+      endpoint = target.host
+      mac = mac_client_on(target.host, want_label(ctx))
     end
-    local mac = mac_client_on(target.host, want_label(ctx))
-    if not mac then
-      -- Endpoint likely went away; force a re-enumeration next press.
+    if not endpoint or not mac then
       session_cache.list = nil
       session_cache.time = 0
       return
     end
     rex.exec({
       REX_BIN,
-      "-S", target.host,
+      "-S", endpoint,
       "-C", mac,
       "do", "session.select",
       "session_id=" .. target.session_id,
