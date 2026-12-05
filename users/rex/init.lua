@@ -34,13 +34,18 @@ local HOST_QUERY_TIMEOUT = 2   -- seconds per host
 
 -- rex.exec inherits a minimal PATH when spawned by Rex.app's bundled
 -- server (or NixOS's systemd user units), so the `rex` CLI isn't found
--- by name. Locate it at load time; pass an explicit PATH so `rex`
--- itself finds ssh, etc. Candidates cover macOS and NixOS/Linux layouts.
-local function discover_rex_bin()
+-- by name. Locate it lazily (at first use) rather than at config-load
+-- time, because HOME may not be set in the server's load-time env.
+-- Candidates cover macOS (both this user and the typical phantom path)
+-- and NixOS/Linux layouts.
+local _rex_bin_cache
+local function rex_bin()
+  if _rex_bin_cache then return _rex_bin_cache end
   local home = os.getenv("HOME") or ""
   local candidates = {
-    home .. "/.local/bin/rex",
-    home .. "/.nix-profile/bin/rex",
+    home ~= "" and (home .. "/.local/bin/rex") or nil,
+    home ~= "" and (home .. "/.nix-profile/bin/rex") or nil,
+    "/Users/phantom/.local/bin/rex",
     "/run/current-system/sw/bin/rex",
     "/etc/profiles/per-user/cipher/bin/rex",
     "/opt/homebrew/bin/rex",
@@ -51,24 +56,33 @@ local function discover_rex_bin()
   for _, p in ipairs(candidates) do
     if p and p ~= "" then
       local f = io.open(p, "rb")
-      if f then f:close(); return p end
+      if f then f:close(); _rex_bin_cache = p; return p end
     end
   end
-  return "rex"
+  _rex_bin_cache = "rex"
+  return _rex_bin_cache
 end
-local REX_BIN = discover_rex_bin()
-local EXEC_ENV = {
-  PATH = table.concat({
-    (os.getenv("HOME") or "") .. "/.nix-profile/bin",
-    "/run/current-system/sw/bin",
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    "/usr/bin",
-    "/bin",
-    "/usr/sbin",
-    "/sbin",
-  }, ":"),
-}
+
+-- Explicit PATH for the spawned `rex` process so it can find ssh etc.
+-- ~/.local/bin is first because that's where the Rex.app-installed
+-- CLI lives on macOS.
+local function exec_env()
+  local home = os.getenv("HOME") or ""
+  return {
+    PATH = table.concat({
+      home ~= "" and (home .. "/.local/bin") or "/Users/phantom/.local/bin",
+      home ~= "" and (home .. "/.nix-profile/bin") or "",
+      "/run/current-system/sw/bin",
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin",
+    }, ":"),
+  }
+end
+
 
 -- Derive this device's Mac-app label from the invoking client (ctx.client_id).
 -- Why ctx and not client.list: remote servers often have *several* clients
@@ -106,8 +120,8 @@ end
 -- Rex app if no label match is found.
 local function mac_client_on(server_url, want)
   local r = rex.exec(
-    { REX_BIN, "-S", server_url, "client", "ls", "--json" },
-    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+    { rex_bin(), "-S", server_url, "client", "ls", "--json" },
+    { timeout = HOST_QUERY_TIMEOUT, env = exec_env() }
   )
   if not r or not r.ok or not r.stdout or r.stdout == "" then return nil end
   local data = rex.json.decode(r.stdout)
@@ -170,8 +184,8 @@ end
 -- Probe an endpoint's host_id (nil on failure/timeout).
 local function probe_host_id(endpoint)
   local r = rex.exec(
-    { REX_BIN, "-S", endpoint, "api", "call", "server.status" },
-    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+    { rex_bin(), "-S", endpoint, "api", "call", "server.status" },
+    { timeout = HOST_QUERY_TIMEOUT, env = exec_env() }
   )
   if not r or not r.ok or not r.stdout or r.stdout == "" then return nil end
   local st = rex.json.decode(r.stdout)
@@ -184,7 +198,7 @@ end
 local function forwarded_socket_by_host_id()
   local m = {}
   local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
-  local listing = rex.exec({ "ls", ssh_dir }, { env = EXEC_ENV })
+  local listing = rex.exec({ "ls", ssh_dir }, { env = exec_env() })
   if not listing or not listing.ok or not listing.stdout then return m end
   for name in listing.stdout:gmatch("[^\n]+") do
     if name:match("^%x+%.sock$") then
@@ -217,8 +231,8 @@ local function sessions_from(endpoint)
     return (r and r.sessions) or {}
   end
   local r = rex.exec(
-    { REX_BIN, "-S", endpoint, "api", "call", "session.list" },
-    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+    { rex_bin(), "-S", endpoint, "api", "call", "session.list" },
+    { timeout = HOST_QUERY_TIMEOUT, env = exec_env() }
   )
   if not r or not r.ok or not r.stdout or r.stdout == "" then return {} end
   local d = rex.json.decode(r.stdout)
@@ -313,12 +327,12 @@ rex.action{
       return
     end
     rex.exec({
-      REX_BIN,
+      rex_bin(),
       "-S", endpoint,
       "-C", mac,
       "do", "session.select",
       "session_id=" .. target.session_id,
-    }, { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV })
+    }, { timeout = HOST_QUERY_TIMEOUT, env = exec_env() })
   end,
 }
 
@@ -365,7 +379,7 @@ rex.action{
     invalidate_session_cache()
     local lines = { "=== session_diag at " .. os.date() .. " ===" }
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
-    table.insert(lines, "REX_BIN = " .. tostring(REX_BIN))
+    table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
 
     local h = rex.call("hosts.list")
     table.insert(lines, "--- hosts.list ---")
