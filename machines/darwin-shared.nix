@@ -3,6 +3,11 @@
 { config, lib, ... }:
 
 {
+  # Tailscale: runs tailscaled via launchd and puts the `tailscale` CLI on PATH.
+  # Also writes /etc/resolver/ts.net so MagicDNS resolves *.ts.net names.
+  # Joining the tailnet is a one-time `sudo tailscale up` after the switch.
+  services.tailscale.enable = true;
+
   # users/cipher/darwin.nix and users/phantom/darwin.nix both set
   # `nix.enable = false` for Determinate Systems compatibility. nix-darwin
   # asserts `nix.gc.automatic -> nix.enable`, and failed assertions THROW, so
