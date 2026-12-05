@@ -32,19 +32,24 @@ local session_cache = { list = nil, time = 0 }
 local SESSION_CACHE_TTL = 3    -- seconds; short so Rex.app reconnects don't strand us
 local HOST_QUERY_TIMEOUT = 2   -- seconds per host
 
--- rex.exec inherits a minimal PATH when Rex.app's server spawns it, so the
--- `rex` CLI isn't found by name. Locate the binary at load time and pass an
--- explicit PATH so `rex` can find its dependencies (ssh, etc.).
+-- rex.exec inherits a minimal PATH when spawned by Rex.app's bundled
+-- server (or NixOS's systemd user units), so the `rex` CLI isn't found
+-- by name. Locate it at load time; pass an explicit PATH so `rex`
+-- itself finds ssh, etc. Candidates cover macOS and NixOS/Linux layouts.
 local function discover_rex_bin()
   local home = os.getenv("HOME") or ""
   local candidates = {
     home .. "/.local/bin/rex",
+    home .. "/.nix-profile/bin/rex",
+    "/run/current-system/sw/bin/rex",
+    "/etc/profiles/per-user/cipher/bin/rex",
     "/opt/homebrew/bin/rex",
     "/usr/local/bin/rex",
+    "/usr/bin/rex",
     "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
   }
   for _, p in ipairs(candidates) do
-    if p and p ~= "" and p ~= "/.local/bin/rex" then
+    if p and p ~= "" then
       local f = io.open(p, "rb")
       if f then f:close(); return p end
     end
@@ -53,7 +58,16 @@ local function discover_rex_bin()
 end
 local REX_BIN = discover_rex_bin()
 local EXEC_ENV = {
-  PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+  PATH = table.concat({
+    (os.getenv("HOME") or "") .. "/.nix-profile/bin",
+    "/run/current-system/sw/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+    "/usr/sbin",
+    "/sbin",
+  }, ":"),
 }
 
 -- List remote-server endpoints reachable from Lua. Returns a list of
@@ -68,7 +82,7 @@ local function list_remote_endpoints()
   local seen = {}
 
   local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
-  local listing = rex.exec({ "/bin/ls", ssh_dir }, { env = EXEC_ENV })
+  local listing = rex.exec({ "ls", ssh_dir }, { env = EXEC_ENV })
   if listing and listing.ok and listing.stdout then
     local names = {}
     for name in listing.stdout:gmatch("[^\n]+") do

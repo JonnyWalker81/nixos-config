@@ -62,10 +62,10 @@
     recursive = true;
   };
 
-  # Rex multiplexer config. Darwin-only because the init.lua resolves paths
-  # under ~/Library/Application Support/rex/ to reach remote servers that
-  # Rex.app tunnels over SSH; those paths don't exist on Linux hosts.
-  home.file.".config/rex/init.lua" = lib.mkIf pkgs.stdenv.isDarwin {
+  # Rex multiplexer config. Same file on both macOS and Linux; the Lua
+  # discovers paths at load time and silently skips the SSH-tunnel
+  # enumeration on hosts that don't maintain them (i.e. Linux servers).
+  home.file.".config/rex/init.lua" = {
     source = ../rex/init.lua;
   };
 
