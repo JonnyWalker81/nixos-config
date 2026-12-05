@@ -237,13 +237,15 @@ local function all_sessions()
   for _, peer in ipairs(PEERS) do
     local ep = resolve_peer(peer, sockets)
     if ep then
+      local host
+      if ep ~= "self" then host = ep end
       for _, s in ipairs(sessions_from(ep)) do
         if not seen_ids[s.session_id] then
           seen_ids[s.session_id] = true
           table.insert(result, {
             session_id = s.session_id,
             label      = s.label,
-            host       = (ep == "self") and nil or ep,
+            host       = host,
             peer       = peer.name,
           })
         end
