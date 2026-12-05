@@ -521,7 +521,7 @@ rex.action{
   end,
 }
 
-rex.bind("alt+b", "browse")
+rex.bind("alt+b", "browse", { url = BROWSE_DEFAULT_URL })
 
 -- =========================================================================
 -- Resize mode (alt+r then hjkl, Esc or Return to leave)
