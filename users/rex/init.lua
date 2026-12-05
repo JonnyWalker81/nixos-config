@@ -40,6 +40,9 @@ local HOST_QUERY_TIMEOUT = 2   -- seconds per host
 -- and NixOS/Linux layouts.
 local _rex_bin_cache
 local function rex_bin()
+  -- Only cache a real resolved path. If we had to fall back to "rex" last
+  -- time (HOME empty, filesystem probe blocked, etc.), don't cache it —
+  -- retry on each call so a later, more-populated env can succeed.
   if _rex_bin_cache then return _rex_bin_cache end
   local home = os.getenv("HOME") or ""
   local candidates = {
@@ -59,8 +62,7 @@ local function rex_bin()
       if f then f:close(); _rex_bin_cache = p; return p end
     end
   end
-  _rex_bin_cache = "rex"
-  return _rex_bin_cache
+  return "rex"  -- don't poison the cache; retry on the next call
 end
 
 -- Explicit PATH for the spawned `rex` process so it can find ssh etc.
@@ -379,6 +381,11 @@ rex.action{
     invalidate_session_cache()
     local lines = { "=== session_diag at " .. os.date() .. " ===" }
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
+    table.insert(lines, "action env HOME = " .. tostring(os.getenv("HOME")))
+    local probe_path = "/Users/phantom/.local/bin/rex"
+    local f = io.open(probe_path, "rb")
+    table.insert(lines, "action io.open(" .. probe_path .. ") exists = " .. tostring(f ~= nil))
+    if f then f:close() end
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
 
     local h = rex.call("hosts.list")
