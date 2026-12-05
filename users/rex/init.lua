@@ -307,37 +307,18 @@ rex.action{
       endpoint = target.host
       mac = mac_client_on(target.host, want_label(ctx))
     end
-    -- Log what we're about to do so we can trace failures.
-    local f = io.open("/tmp/rex-session-goto.log", "a")
-    if f then
-      f:write(string.format("[%s] idx=%s host=%s ep=%s mac=%s target=%s\n",
-        os.date(), tostring(args.index),
-        tostring(target.host), tostring(endpoint),
-        tostring(mac), tostring(target.session_id)))
-      f:close()
-    end
     if not endpoint or not mac then
-      local g = io.open("/tmp/rex-session-goto.log", "a")
-      if g then g:write("  -> bail: endpoint or mac missing\n"); g:close() end
       session_cache.list = nil
       session_cache.time = 0
       return
     end
-    local r = rex.exec({
+    rex.exec({
       REX_BIN,
       "-S", endpoint,
       "-C", mac,
       "do", "session.select",
       "session_id=" .. target.session_id,
     }, { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV })
-    local g = io.open("/tmp/rex-session-goto.log", "a")
-    if g then
-      g:write(string.format("  -> ok=%s code=%s stdout=%q stderr=%q\n",
-        tostring(r and r.ok), tostring(r and r.code),
-        tostring(r and r.stdout or ""):sub(1, 200),
-        tostring(r and r.stderr or ""):sub(1, 200)))
-      g:close()
-    end
   end,
 }
 
