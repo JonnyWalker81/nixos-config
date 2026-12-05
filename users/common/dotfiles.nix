@@ -62,6 +62,13 @@
     recursive = true;
   };
 
+  # Rex multiplexer config. Darwin-only because the init.lua resolves paths
+  # under ~/Library/Application Support/rex/ to reach remote servers that
+  # Rex.app tunnels over SSH; those paths don't exist on Linux hosts.
+  home.file.".config/rex/init.lua" = lib.mkIf pkgs.stdenv.isDarwin {
+    source = ../rex/init.lua;
+  };
+
   # Claude Code skills. Scoped to the individual skill directory, NOT to
   # ~/.claude/skills -- that directory holds ~100 plugin- and marketplace-managed
   # skills that home-manager must not take ownership of. recursive = true so
