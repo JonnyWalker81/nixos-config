@@ -70,46 +70,6 @@ local EXEC_ENV = {
   }, ":"),
 }
 
--- List remote-server endpoints reachable from Lua. Returns a list of
--- URLs we can hand to `rex -S`. Two sources, in order:
---   1. Live SSH tunnels Rex.app maintains at ~/Library/Application Support/rex/ssh/
---      as hex-named .sock files (used for ssh:// hosts). Local unix sockets,
---      fastest, no auth.
---   2. Entries in `hosts.list` whose endpoint is NOT ssh:// (Tailscale
---      direct, https://, tailnet://). These are reached by the hostname.
-local function list_remote_endpoints()
-  local endpoints = {}
-  local seen = {}
-
-  local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
-  local listing = rex.exec({ "ls", ssh_dir }, { env = EXEC_ENV })
-  if listing and listing.ok and listing.stdout then
-    local names = {}
-    for name in listing.stdout:gmatch("[^\n]+") do
-      if name:match("^%x+%.sock$") then table.insert(names, name) end
-    end
-    table.sort(names) -- stable order across keypresses
-    for _, name in ipairs(names) do
-      local url = "unix://" .. (ssh_dir .. "/" .. name):gsub(" ", "%%20")
-      if not seen[url] then seen[url] = true; table.insert(endpoints, url) end
-    end
-  end
-
-  local hosts = rex.call("hosts.list")
-  if hosts and hosts.hosts then
-    for _, h in ipairs(hosts.hosts) do
-      for _, ep in ipairs(h.endpoints or {}) do
-        if ep and ep ~= "" and not ep:match("^ssh://") and not seen[ep] then
-          seen[ep] = true
-          table.insert(endpoints, ep)
-        end
-      end
-    end
-  end
-
-  return endpoints
-end
-
 -- Derive this device's Mac-app label from the invoking client (ctx.client_id).
 -- Why ctx and not client.list: remote servers often have *several* clients
 -- labeled "Jonathan's MacBook Pro" — old disconnected reconnections that
@@ -168,42 +128,120 @@ local function mac_client_on(server_url, want)
   return best
 end
 
+-- Canonical peer order. The same order on every machine means alt+N
+-- indexes the same session regardless of which pane you're focused on.
+-- Each peer has a stable host_id and a list of endpoint candidates;
+-- we try them in order and use the first whose server.status matches
+-- the expected host_id. If the running server itself is a peer, we use
+-- the local API for it (fast, no round-trip). Peers unreachable from
+-- the current host are skipped and their slots don't appear.
+local PEERS = {
+  {
+    name = "mac",
+    host_id = "43955bc3-ce91-4c29-9b19-2a9486ad671a",
+    endpoints = { "https://jonathans-macbook-pro-101-rex.jackal-gamut.ts.net" },
+  },
+  {
+    -- From Mac, cipher is reached only through Rex.app's forwarded SSH
+    -- tunnel socket (ssh:// fails from Lua context — no keychain). We
+    -- discover the socket at query time by matching host_id.
+    name = "cipher",
+    host_id = "1361df29-e8a4-42ef-a842-90c2c4879202",
+    endpoints = { "https://cipher.jackal-gamut.ts.net" },
+  },
+  {
+    name = "shadow-labs",
+    host_id = "466df20b-be3a-471b-abd6-0c76590cad0a",
+    endpoints = { "shadow-labs.jackal-gamut.ts.net" },
+  },
+}
+
+-- Cache this server's own host_id so we can tell "this peer is self".
+local SELF_HOST_ID
+do
+  local s = rex.call("server.status")
+  if s then SELF_HOST_ID = s.host_id end
+end
+
+-- Probe an endpoint's host_id (nil on failure/timeout).
+local function probe_host_id(endpoint)
+  local r = rex.exec(
+    { REX_BIN, "-S", endpoint, "api", "call", "server.status" },
+    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+  )
+  if not r or not r.ok or not r.stdout or r.stdout == "" then return nil end
+  local st = rex.json.decode(r.stdout)
+  return st and st.host_id or nil
+end
+
+-- Enumerate forwarded SSH tunnel sockets and map them by the server's
+-- host_id so we can pick the right one per peer. Mac-only; other OSes
+-- lack this directory and return an empty map.
+local function forwarded_socket_by_host_id()
+  local m = {}
+  local ssh_dir = (os.getenv("HOME") or "") .. "/Library/Application Support/rex/ssh"
+  local listing = rex.exec({ "ls", ssh_dir }, { env = EXEC_ENV })
+  if not listing or not listing.ok or not listing.stdout then return m end
+  for name in listing.stdout:gmatch("[^\n]+") do
+    if name:match("^%x+%.sock$") then
+      local url = "unix://" .. (ssh_dir .. "/" .. name):gsub(" ", "%%20")
+      local hid = probe_host_id(url)
+      if hid then m[hid] = url end
+    end
+  end
+  return m
+end
+
+-- Resolve the best endpoint for a peer from the current machine.
+-- Returns "self" when the peer *is* this server, a URL string otherwise,
+-- or nil when the peer is unreachable from here.
+local function resolve_peer(peer, socket_by_host_id)
+  if peer.host_id == SELF_HOST_ID then return "self" end
+  if socket_by_host_id[peer.host_id] then
+    return socket_by_host_id[peer.host_id]
+  end
+  for _, ep in ipairs(peer.endpoints or {}) do
+    if probe_host_id(ep) == peer.host_id then return ep end
+  end
+  return nil
+end
+
+-- Fetch sessions from a resolved endpoint. "self" uses the local API.
+local function sessions_from(endpoint)
+  if endpoint == "self" then
+    local r = rex.call("session.list")
+    return (r and r.sessions) or {}
+  end
+  local r = rex.exec(
+    { REX_BIN, "-S", endpoint, "api", "call", "session.list" },
+    { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
+  )
+  if not r or not r.ok or not r.stdout or r.stdout == "" then return {} end
+  local d = rex.json.decode(r.stdout)
+  return (d and d.sessions) or {}
+end
+
 local function all_sessions()
   local now = os.time()
   if session_cache.list and (now - session_cache.time) < SESSION_CACHE_TTL then
     return session_cache.list
   end
 
+  local sockets = forwarded_socket_by_host_id()
   local result = {}
   local seen_ids = {}
-
-  local local_list = rex.call("session.list")
-  if local_list and local_list.sessions then
-    for _, s in ipairs(local_list.sessions) do
-      if not seen_ids[s.session_id] then
-        seen_ids[s.session_id] = true
-        table.insert(result, { session_id = s.session_id, label = s.label, host = nil })
-      end
-    end
-  end
-
-  for _, endpoint in ipairs(list_remote_endpoints()) do
-    local sres = rex.exec(
-      { REX_BIN, "-S", endpoint, "api", "call", "session.list" },
-      { timeout = HOST_QUERY_TIMEOUT, env = EXEC_ENV }
-    )
-    if sres and sres.ok and sres.stdout and sres.stdout ~= "" then
-      local decoded = rex.json.decode(sres.stdout)
-      if decoded and decoded.sessions then
-        for _, s in ipairs(decoded.sessions) do
-          if not seen_ids[s.session_id] then
-            seen_ids[s.session_id] = true
-            table.insert(result, {
-              session_id = s.session_id,
-              label      = s.label,
-              host       = endpoint,
-            })
-          end
+  for _, peer in ipairs(PEERS) do
+    local ep = resolve_peer(peer, sockets)
+    if ep then
+      for _, s in ipairs(sessions_from(ep)) do
+        if not seen_ids[s.session_id] then
+          seen_ids[s.session_id] = true
+          table.insert(result, {
+            session_id = s.session_id,
+            label      = s.label,
+            host       = (ep == "self") and nil or ep,
+            peer       = peer.name,
+          })
         end
       end
     end
@@ -329,44 +367,27 @@ rex.action{
     table.insert(lines, "want = " .. tostring(want) ..
       " (len=" .. tostring(want and #want or 0) .. ")")
 
-    table.insert(lines, "--- remote endpoints ---")
-    for _, ep in ipairs(list_remote_endpoints()) do
-      local sres = rex.exec(
-        { REX_BIN, "-S", ep, "api", "call", "session.list" },
-        { timeout = 5, env = EXEC_ENV })
-      local mac = mac_client_on(ep, want)
-      table.insert(lines, string.format("endpoint=%s mac=%s sessions_ok=%s",
-        ep, tostring(mac), tostring(sres and sres.ok)))
-      -- Show every connected Rex-app client on this endpoint with its label,
-      -- so we can compare byte-for-byte against `want`.
-      local cres = rex.exec(
-        { REX_BIN, "-S", ep, "client", "ls", "--json" },
-        { timeout = 3, env = EXEC_ENV })
-      if cres and cres.ok and cres.stdout and cres.stdout ~= "" then
-        local cdata = rex.json.decode(cres.stdout)
-        if cdata and cdata.clients then
-          for _, c in ipairs(cdata.clients) do
-            local info = c.info or {}
-            if info.kind == "app" and info.name == "Rex"
-               and c.connection_state == "connected" then
-              local lbl = info.label or ""
-              table.insert(lines, string.format(
-                "  candidate id=%s label=%q len=%d equal_to_want=%s",
-                c.client_id, lbl, #lbl, tostring(want and lbl == want)))
-            end
-          end
-        end
-      end
-      if sres then
-        table.insert(lines, "  sessions: " .. tostring(sres.stdout or ""):sub(1, 300))
+    table.insert(lines, "--- canonical peers ---")
+    table.insert(lines, "SELF_HOST_ID = " .. tostring(SELF_HOST_ID))
+    local sockets = forwarded_socket_by_host_id()
+    for hid, url in pairs(sockets) do
+      table.insert(lines, "  socket[" .. hid .. "] = " .. url)
+    end
+    for _, peer in ipairs(PEERS) do
+      local ep = resolve_peer(peer, sockets)
+      local sess = ep and sessions_from(ep) or {}
+      table.insert(lines, string.format("peer=%s host_id=%s resolved=%s sessions=%d",
+        peer.name, peer.host_id, tostring(ep), #sess))
+      for _, s in ipairs(sess) do
+        table.insert(lines, string.format("  - %s %q", s.session_id, s.label))
       end
     end
 
     table.insert(lines, "--- aggregated all_sessions() ---")
     local agg = all_sessions()
     for i, s in ipairs(agg) do
-      table.insert(lines, string.format("[%d] host=%s session=%s label=%q",
-        i, tostring(s.host), tostring(s.session_id), tostring(s.label)))
+      table.insert(lines, string.format("[%d] peer=%s host=%s session=%s label=%q",
+        i, tostring(s.peer), tostring(s.host), tostring(s.session_id), tostring(s.label)))
     end
 
     local f = io.open("/tmp/rex-session-diag.log", "w")
@@ -427,6 +448,54 @@ rex.bind("alt+shift+d", "pane.split", { direction = "down" })
 -- =========================================================================
 rex.bind("alt+s",       "session.switch")   -- picker (useful beyond 1..9 or by name)
 rex.bind("alt+shift+s", "session.new")      -- new session
+
+-- =========================================================================
+-- Web browser: Carbonyl in a split pane
+-- =========================================================================
+-- `Browse…` opens carbonyl as a new horizontal split beside the focused pane.
+-- Invoke via Command Palette (shift+cmd+p → "Browse…") for Rex.app to prompt
+-- for the URL string. Bound to alt+b for a quick launch at the default start
+-- page; redo via palette whenever you want to pick a specific URL.
+local BROWSE_DEFAULT_URL = "https://duckduckgo.com"
+
+local function normalize_browse_url(raw)
+  if not raw or raw == "" then return BROWSE_DEFAULT_URL end
+  -- Trim ASCII whitespace.
+  local url = raw:gsub("^%s+", ""):gsub("%s+$", "")
+  if url == "" then return BROWSE_DEFAULT_URL end
+  -- Already carries a scheme or an about: URI.
+  if url:match("^%a[%w+.-]*://") or url:match("^about:") then return url end
+  -- Looks like a bare host or host/path -> https.
+  if url:match("^[%w%._%-]+%.[%w]") then return "https://" .. url end
+  -- Anything else: hand it to carbonyl as a search query via DuckDuckGo.
+  return "https://duckduckgo.com/?q=" .. url:gsub(" ", "+")
+end
+
+rex.action{
+  name = "browse",
+  title = "Browse…",
+  category = "Web",
+  args = { url = "string" },
+  run = function(ctx, args)
+    local url = normalize_browse_url(args and args.url or "")
+    rex.call("session.new_split", {
+      session_id = ctx.session_id,
+      direction  = "horizontal",
+      side       = "after",
+      ratio      = 0.5,
+      focus      = true,
+      layout = {
+        block = {
+          flavor  = "com.superlogical.terminal.shell",
+          label   = "carbonyl",
+          options = { command = { "carbonyl", url } },
+        },
+      },
+    })
+  end,
+}
+
+rex.bind("alt+b", "browse")
 
 -- =========================================================================
 -- Resize mode (alt+r then hjkl, Esc or Return to leave)
