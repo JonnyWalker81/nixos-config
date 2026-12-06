@@ -394,6 +394,21 @@ rex.action{
     local ls = rex.exec({ "ls", "-la", (os.getenv("HOME") or "") .. "/.local/bin" })
     table.insert(lines, "  ls ~/.local/bin ok=" .. tostring(ls and ls.ok) ..
       " stdout=" .. tostring(ls and ls.stdout or ""):sub(1, 300))
+    -- Try to find any rex binary on this machine
+    for _, cand in ipairs({
+      (os.getenv("HOME") or "") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+      "/Applications/Rex.app/Contents/MacOS/Rex",
+      "/Applications/Rex Beta.app/Contents/MacOS/Rex",
+      "/opt/homebrew/bin/rex",
+      "/usr/local/bin/rex",
+    }) do
+      local tf = io.open(cand, "rb")
+      table.insert(lines, "  io.open(" .. cand .. ") = " .. tostring(tf ~= nil))
+      if tf then tf:close() end
+    end
+    local which = rex.exec({ "/bin/sh", "-lc", "command -v rex || which rex" })
+    table.insert(lines, "  which rex ok=" .. tostring(which and which.ok) ..
+      " stdout=" .. tostring(which and which.stdout or ""):gsub("\n", " "))
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
 
     local h = rex.call("hosts.list")
