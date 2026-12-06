@@ -389,6 +389,21 @@ rex.action{
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
     table.insert(lines, "HOME = " .. tostring(os.getenv("HOME")))
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
+    -- Directly probe mac: show exact rex.exec result
+    local test_ep = "https://jonathans-macbook-pro-101-rex.jackal-gamut.ts.net"
+    local test = rex.exec(
+      { rex_bin(), "-S", test_ep, "api", "call", "server.status" },
+      { timeout = 3, env = exec_env() }
+    )
+    table.insert(lines, "probe mac via tailnet:")
+    table.insert(lines, "  rex.exec returned: " .. tostring(test ~= nil))
+    if test then
+      table.insert(lines, "  ok=" .. tostring(test.ok) ..
+        " code=" .. tostring(test.code) ..
+        " timed_out=" .. tostring(test.timed_out))
+      table.insert(lines, "  stdout: " .. tostring(test.stdout or ""):sub(1, 200))
+      table.insert(lines, "  stderr: " .. tostring(test.stderr or ""):sub(1, 400))
+    end
 
     local h = rex.call("hosts.list")
     table.insert(lines, "--- hosts.list ---")
