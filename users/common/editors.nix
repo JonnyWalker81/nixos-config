@@ -1,6 +1,14 @@
 { config, lib, pkgs, ... }:
 
 {
+  # Make nvim set the terminal title to "<file> - nvim (<cwd>)" so Rex tabs
+  # (and other terminals) reflect the editing session instead of just "nvim".
+  # Dropped into after/plugin/ so it layers on top of the nixvim flake config.
+  home.file.".config/nvim/after/plugin/rex-title.lua".text = ''
+    vim.o.title = true
+    vim.o.titlestring = '%t - nvim (%{fnamemodify(getcwd(), ":~")})'
+  '';
+
   programs.emacs = {
     enable = true;
     package = if pkgs.stdenv.hostPlatform.isDarwin then

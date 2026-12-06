@@ -201,6 +201,14 @@ in {
 
       source <(fzf --zsh)
 
+      # Terminal tab title: directory while idle, "dir: cmd" while a command runs.
+      # Lets Rex (and other terminals) show a meaningful tab label instead of "zsh".
+      precmd_rex_title()  { print -Pn '\e]0;%~\a' }
+      preexec_rex_title() { print -Pn "\e]0;''${PWD/#$HOME/~}: ''${1%% *}\a" }
+      autoload -Uz add-zsh-hook
+      add-zsh-hook precmd  precmd_rex_title
+      add-zsh-hook preexec preexec_rex_title
+
       # Show system info on new terminal
       fastfetch
 

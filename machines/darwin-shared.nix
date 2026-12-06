@@ -8,6 +8,14 @@
   # Joining the tailnet is a one-time `sudo tailscale up` after the switch.
   services.tailscale.enable = true;
 
+  # Rex.app: prefer shell-set OSC titles over the "generated" program-name title
+  # (which shows "zsh" on every shell tab). Tab labels then follow the precmd/
+  # preexec hook in users/common/shell.nix, which sets the title to the cwd
+  # while idle and to "cwd: cmd" while a command is running.
+  system.defaults.CustomUserPreferences."com.superlogical.rex" = {
+    "Workspace.prefersGeneratedTitles" = false;
+  };
+
   # users/cipher/darwin.nix and users/phantom/darwin.nix both set
   # `nix.enable = false` for Determinate Systems compatibility. nix-darwin
   # asserts `nix.gc.automatic -> nix.enable`, and failed assertions THROW, so
