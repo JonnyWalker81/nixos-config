@@ -40,9 +40,12 @@ local HOST_QUERY_TIMEOUT = 2   -- seconds per host
 -- and NixOS/Linux layouts.
 local _rex_bin_cache
 local function rex_bin()
-  -- Only cache a real resolved path. If we had to fall back to "rex" last
-  -- time (HOME empty, filesystem probe blocked, etc.), don't cache it —
-  -- retry on each call so a later, more-populated env can succeed.
+  -- Only cache a successfully resolved path. On "rex" fallback, retry
+  -- each call so a later, better-populated env can succeed. Covers:
+  --   ~/.local/bin/rex          (user symlink)
+  --   ~/Library/.../Rex Server.app/.../rex  (Rex.app bundle; path varies by user)
+  --   /Applications/Rex.app/Contents/MacOS/Rex  (system-wide install)
+  --   /opt/homebrew/bin, /usr/local/bin, NixOS paths
   if _rex_bin_cache then return _rex_bin_cache end
   local home = os.getenv("HOME") or ""
   local candidates = {
@@ -54,7 +57,10 @@ local function rex_bin()
     "/opt/homebrew/bin/rex",
     "/usr/local/bin/rex",
     "/usr/bin/rex",
+    home ~= "" and (home .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex") or nil,
     "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
+    "/Applications/Rex.app/Contents/MacOS/Rex",
+    "/Applications/Rex Beta.app/Contents/MacOS/Rex",
   }
   for _, p in ipairs(candidates) do
     if p and p ~= "" then
@@ -62,7 +68,7 @@ local function rex_bin()
       if f then f:close(); _rex_bin_cache = p; return p end
     end
   end
-  return "rex"  -- don't poison the cache; retry on the next call
+  return "rex"  -- don't poison the cache
 end
 
 -- Explicit PATH for the spawned `rex` process so it can find ssh etc.
@@ -381,34 +387,7 @@ rex.action{
     invalidate_session_cache()
     local lines = { "=== session_diag at " .. os.date() .. " ===" }
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
-    table.insert(lines, "action env HOME = " .. tostring(os.getenv("HOME")))
-    for _, probe_path in ipairs({
-      (os.getenv("HOME") or "") .. "/.local/bin/rex",
-      "/Users/phantom/.local/bin/rex",
-      "/Users/cipher/.local/bin/rex",
-    }) do
-      local f = io.open(probe_path, "rb")
-      table.insert(lines, "  io.open(" .. probe_path .. ") = " .. tostring(f ~= nil))
-      if f then f:close() end
-    end
-    local ls = rex.exec({ "ls", "-la", (os.getenv("HOME") or "") .. "/.local/bin" })
-    table.insert(lines, "  ls ~/.local/bin ok=" .. tostring(ls and ls.ok) ..
-      " stdout=" .. tostring(ls and ls.stdout or ""):sub(1, 300))
-    -- Try to find any rex binary on this machine
-    for _, cand in ipairs({
-      (os.getenv("HOME") or "") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
-      "/Applications/Rex.app/Contents/MacOS/Rex",
-      "/Applications/Rex Beta.app/Contents/MacOS/Rex",
-      "/opt/homebrew/bin/rex",
-      "/usr/local/bin/rex",
-    }) do
-      local tf = io.open(cand, "rb")
-      table.insert(lines, "  io.open(" .. cand .. ") = " .. tostring(tf ~= nil))
-      if tf then tf:close() end
-    end
-    local which = rex.exec({ "/bin/sh", "-lc", "command -v rex || which rex" })
-    table.insert(lines, "  which rex ok=" .. tostring(which and which.ok) ..
-      " stdout=" .. tostring(which and which.stdout or ""):gsub("\n", " "))
+    table.insert(lines, "HOME = " .. tostring(os.getenv("HOME")))
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
 
     local h = rex.call("hosts.list")
