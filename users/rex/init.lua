@@ -389,21 +389,6 @@ rex.action{
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
     table.insert(lines, "HOME = " .. tostring(os.getenv("HOME")))
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
-    -- Directly probe mac: show exact rex.exec result
-    local test_ep = "https://jonathans-macbook-pro-101-rex.jackal-gamut.ts.net"
-    local test = rex.exec(
-      { rex_bin(), "-S", test_ep, "api", "call", "server.status" },
-      { timeout = 3, env = exec_env() }
-    )
-    table.insert(lines, "probe mac via tailnet:")
-    table.insert(lines, "  rex.exec returned: " .. tostring(test ~= nil))
-    if test then
-      table.insert(lines, "  ok=" .. tostring(test.ok) ..
-        " code=" .. tostring(test.code) ..
-        " timed_out=" .. tostring(test.timed_out))
-      table.insert(lines, "  stdout: " .. tostring(test.stdout or ""):sub(1, 200))
-      table.insert(lines, "  stderr: " .. tostring(test.stderr or ""):sub(1, 400))
-    end
 
     local h = rex.call("hosts.list")
     table.insert(lines, "--- hosts.list ---")
@@ -508,10 +493,15 @@ rex.bind("alt+d",       "pane.split", { direction = "right" })
 rex.bind("alt+shift+d", "pane.split", { direction = "down" })
 
 -- =========================================================================
--- Session management (picker / new)
+-- Session management (picker / cycle / new)
+-- These are client actions, so they work from ANY pane regardless of
+-- which server owns it — the picker and cycle always use Rex.app's own
+-- knowledge of every connected session.
 -- =========================================================================
-rex.bind("alt+s",       "session.switch")   -- picker (useful beyond 1..9 or by name)
+rex.bind("alt+s",       "session.switch")   -- fuzzy picker across every session
 rex.bind("alt+shift+s", "session.new")      -- new session
+rex.bind("alt+]",       "session.next")     -- cycle to next session
+rex.bind("alt+[",       "session.previous") -- cycle to previous session
 
 -- =========================================================================
 -- Web browser: Carbonyl in a split pane
