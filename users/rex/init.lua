@@ -382,10 +382,18 @@ rex.action{
     local lines = { "=== session_diag at " .. os.date() .. " ===" }
     table.insert(lines, "ctx.session_id = " .. tostring(ctx.session_id))
     table.insert(lines, "action env HOME = " .. tostring(os.getenv("HOME")))
-    local probe_path = "/Users/phantom/.local/bin/rex"
-    local f = io.open(probe_path, "rb")
-    table.insert(lines, "action io.open(" .. probe_path .. ") exists = " .. tostring(f ~= nil))
-    if f then f:close() end
+    for _, probe_path in ipairs({
+      (os.getenv("HOME") or "") .. "/.local/bin/rex",
+      "/Users/phantom/.local/bin/rex",
+      "/Users/cipher/.local/bin/rex",
+    }) do
+      local f = io.open(probe_path, "rb")
+      table.insert(lines, "  io.open(" .. probe_path .. ") = " .. tostring(f ~= nil))
+      if f then f:close() end
+    end
+    local ls = rex.exec({ "ls", "-la", (os.getenv("HOME") or "") .. "/.local/bin" })
+    table.insert(lines, "  ls ~/.local/bin ok=" .. tostring(ls and ls.ok) ..
+      " stdout=" .. tostring(ls and ls.stdout or ""):sub(1, 300))
     table.insert(lines, "rex_bin() = " .. tostring(rex_bin()))
 
     local h = rex.call("hosts.list")
