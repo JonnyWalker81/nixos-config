@@ -66,6 +66,20 @@ in {
     # herdr (terminal workspace manager for AI coding agents)
     ".config/herdr/config.toml" = { source = ../herdr/config.toml; };
 
+    # Rex server: drop-in that pins --tailscale so rex.service re-enrolls the
+    # Rex tailnet node on every restart. The base rex.service/rex.socket units
+    # are written imperatively by `rex server install ssh://cipher@...` into
+    # ~/.config/systemd/user; this drop-in layers on top so upgrades (which
+    # rewrite the base unit) don't lose the flag. The tailnet node identity
+    # itself lives in Rex's runtime state and survives restarts once enrolled
+    # (one-time: `rex server tailscale on` on cipher, approve the auth URL).
+    # %h expands to $HOME; avoids baking /home/cipher into the unit.
+    ".config/systemd/user/rex.service.d/tailscale.conf".text = ''
+      [Service]
+      ExecStart=
+      ExecStart=%h/.local/bin/rex server run --log-format text --tailscale
+    '';
+
     # picom config is now managed via services.picom in common.nix
 
     ".xmonad/xmonad.hs" = { source = ../xmonad/xmonad.hs; };
