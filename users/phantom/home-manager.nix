@@ -110,6 +110,12 @@ in {
       "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   };
 
+  # dinky tiling window manager config (DWM-style bindings). dinky follows the
+  # symlink and reloads on change; the package itself is in darwin.nix.
+  xdg.configFile."dinky/dinky.toml" = lib.mkIf isDarwin {
+    source = ../dinky/dinky.toml;
+  };
+
   # macOS-specific services (disable Linux systemd services)
   systemd.user.services = lib.mkIf isDarwin (lib.mkForce { });
 

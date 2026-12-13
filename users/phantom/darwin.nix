@@ -40,6 +40,8 @@
         mouse-over-hilite-stack = true;
         orientation = "bottom";
         tilesize = 48;
+        # dinky numbers workspaces by Space order; keep macOS from reshuffling them.
+        mru-spaces = false;
       };
 
       # Finder settings
@@ -61,6 +63,18 @@
         # Mouse and trackpad
         "com.apple.mouse.tapBehavior" = 1;
         "com.apple.trackpad.enableSecondaryClick" = true;
+      };
+
+      # dinky ships Sparkle, but the app lives in the read-only Nix store:
+      # updates come from bumping pkgs/dinky.nix, not from the app itself.
+      CustomUserPreferences = {
+        "com.brnbw.dinky" = {
+          SUEnableAutomaticChecks = false;
+          SUAutomaticallyUpdate = false;
+        };
+        # Off so Cmd-Tab / Dock clicks use dinky's fast Space switch
+        # ("When switching to an application, switch to a Space with open windows").
+        NSGlobalDomain.AppleSpacesSwitchOnActivate = false;
       };
     };
 
@@ -90,6 +104,9 @@
     ghostty
     # Carbonyl: Chromium-based web browser that runs in a terminal.
     carbonyl
+    # dinky: tiling window manager (config: users/dinky/dinky.toml). Lands in
+    # /Applications/Nix Apps/dinky.app, a stable path for its login item.
+    dinky
   ];
 
   # Fonts configuration for macOS

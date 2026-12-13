@@ -1,0 +1,162 @@
+#:schema https://dinky.rodeo/schemas/dinky.json
+# dinky config, modelled on the DWM xmonad-parity config
+# (github.com/JonnyWalker81/dwm, config.h). Deployed read-only by home-manager
+# from ~/nixos-config/users/dinky/dinky.toml: edit it there and rebuild.
+# Every key and command: https://dinky.rodeo/configuration/
+
+start-at-login = true
+workspaces = 9                  # DWM tags 1-9; one native Space each
+default-layout = 'master'       # DWM "=[]" tile: master + stack
+default-tiling = true
+follow-app-activation = true
+float-windows-without-fullscreen = true
+
+# DWM: mfact = 0.50, master on the right, stack on the left.
+[master]
+size = 0.5
+side = 'right'
+
+# DWM monocle "[M]" is closest to an accordion stack (alt-shift-m below).
+[accordion]
+padding = 30
+orientation = 'auto'
+
+[scrolling]
+column-width = 0.49
+
+# Multi-monitor: workspaces otherwise all live on the main (built-in) display.
+# 1-5 go to the external monitor while one is connected ('secondary' = the
+# non-main display, whatever its name); 6-9 stay on the laptop. Undocked,
+# everything falls back to the laptop screen.
+[workspace-to-display]
+1 = 'secondary'
+2 = 'secondary'
+3 = 'secondary'
+4 = 'secondary'
+5 = 'secondary'
+6 = 'main'
+7 = 'main'
+8 = 'main'
+9 = 'main'
+
+# DWM: gappx = 4
+[gaps]
+inner = 4
+outer = 4
+
+# DWM: borderpx = 2, Tokyo Night palette (SchemeSel cyan / SchemeNorm gray1).
+[borders]
+enabled = true
+width = 2
+active-color = '#B4F9F8'
+inactive-color = '#24283B'
+order = 'below'
+
+[focus-follows-mouse]
+enabled = false
+
+[animations]
+enabled = true
+duration-ms = 150
+
+[drag]
+placeholders = true
+split-trigger = 'off'
+
+# DWM's MODKEY is Mod1 (Alt). Only left Option acts as the modifier, so right
+# Option still types special characters (å, ø, π...).
+[modifiers]
+alt = 'left'
+
+# DWM rules: MPlayer and Gimp float.
+[[rules]]
+app-name = '^(GIMP|mpv|IINA)$'
+run = 'layout floating'
+
+[[rules]]
+app-id = 'com.apple.systempreferences'
+run = 'layout floating'
+
+[mode.main]
+# --- Launchers -------------------------------------------------------------
+# mod+Shift+Return: terminal (DWM termcmd = ghostty)
+alt-shift-enter = 'exec-and-forget open -na Ghostty'
+# mod+s / mod+Shift+s: screenshot (full / selection), saved to ~/Desktop
+alt-s = 'exec-and-forget screencapture -x "$HOME/Desktop/Screenshot-$(date +%Y%m%d-%H%M%S).png"'
+alt-shift-s = 'exec-and-forget screencapture -i "$HOME/Desktop/Screenshot-$(date +%Y%m%d-%H%M%S).png"'
+
+# --- Windows ---------------------------------------------------------------
+# mod+Shift+c: kill client (dinky has no close command; send Cmd-W)
+alt-shift-c = "exec-and-forget osascript -e 'tell application \"System Events\" to keystroke \"w\" using command down'"
+# mod+j / mod+k: focus next / previous in the stack
+alt-j = 'focus down --wrap-around'
+alt-k = 'focus up --wrap-around'
+# mod+Tab: cycle focus; with the master on the right this hops stack <-> master
+alt-tab = 'focus right --wrap-around'
+# mod+v: focus master (master sits on the right)
+alt-v = 'focus right'
+# mod+Return: zoom (swap focused window with master)
+alt-enter = 'swap-with-master'
+# mod+Shift+j / mod+Shift+k: move window down / up the stack
+alt-shift-j = 'move down'
+alt-shift-k = 'move up'
+# mod+h / mod+l: shrink / grow the master area (setmfact -/+0.05)
+alt-h = 'resize width -50'
+alt-l = 'resize width +50'
+# mod+m: toggle fullscreen
+alt-m = 'fullscreen'
+# mod+Shift+space and mod+t: toggle floating
+alt-shift-space = 'layout floating tiling'
+alt-t = 'layout floating tiling'
+
+# --- Layouts ---------------------------------------------------------------
+# mod+space: cycle layouts (DWM: tile -> monocle -> grid -> tcl -> float)
+alt-space = 'workspace-layout master dwindle scrolling'
+# monocle-ish: toggle the stack between tiles and a stacked accordion
+alt-shift-m = 'layout tiles accordion'
+# reset the workspace back to its configured layout and even sizes
+alt-shift-equal = ['flatten-workspace-tree', 'balance-sizes']
+
+# --- Workspaces (DWM tags) -------------------------------------------------
+alt-1 = 'workspace 1'
+alt-2 = 'workspace 2'
+alt-3 = 'workspace 3'
+alt-4 = 'workspace 4'
+alt-5 = 'workspace 5'
+alt-6 = 'workspace 6'
+alt-7 = 'workspace 7'
+alt-8 = 'workspace 8'
+alt-9 = 'workspace 9'
+alt-shift-1 = 'move-window-to-workspace 1'
+alt-shift-2 = 'move-window-to-workspace 2'
+alt-shift-3 = 'move-window-to-workspace 3'
+alt-shift-4 = 'move-window-to-workspace 4'
+alt-shift-5 = 'move-window-to-workspace 5'
+alt-shift-6 = 'move-window-to-workspace 6'
+alt-shift-7 = 'move-window-to-workspace 7'
+alt-shift-8 = 'move-window-to-workspace 8'
+alt-shift-9 = 'move-window-to-workspace 9'
+ctrl-left = 'workspace prev'
+ctrl-right = 'workspace next'
+
+# --- Monitors --------------------------------------------------------------
+# mod+comma / mod+period: focus previous / next monitor
+alt-comma = 'focus-monitor prev'
+alt-period = 'focus-monitor next'
+# mod+Shift+comma / mod+Shift+period: send window to previous / next monitor
+alt-shift-comma = 'move-window-to-display prev'
+alt-shift-period = 'move-window-to-display next'
+
+# --- dinky itself ----------------------------------------------------------
+# mod+Shift+r: restart DWM -> reload the dinky config
+alt-shift-r = 'reload-config'
+# tree editing mode (dinky default)
+alt-shift-semicolon = 'mode service'
+
+[mode.service]
+esc = ['reload-config', 'mode main']
+r = ['flatten-workspace-tree', 'mode main']
+alt-shift-h = ['join-with left', 'mode main']
+alt-shift-j = ['join-with down', 'mode main']
+alt-shift-k = ['join-with up', 'mode main']
+alt-shift-l = ['join-with right', 'mode main']
