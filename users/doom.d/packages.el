@@ -296,3 +296,8 @@
 (package! org-jira)
 
 ;;; packages.el ends here
+
+;; config-direnv.el is written against envrc's async export (`envrc-async',
+;; `envrc--running', `envrc--direnv-status'), which Doom's pin (e4f9fd7)
+;; predates: with the pinned one `lsp' signals void-variable envrc--running.
+(package! envrc :pin "7c9cbbfd1d43a4e575aa666f3eb7554e37ed049b")
