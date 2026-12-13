@@ -88,6 +88,7 @@
     # plus the herd-claude launcher (spawn many Claude instances at once)
     pkgs.herdr
     pkgs.herd-claude
+    pkgs.gh
   ]
   ++ lib.optionals (!pkgs.stdenv.hostPlatform.isDarwin) [
     # Packages with wayland dependencies (Linux only)
@@ -118,7 +119,6 @@
     pkgs.unzip
     pkgs.lapce
     pkgs.terraform
-    pkgs.gh
 
     pkgs.sqlite
     pkgs.acpi
