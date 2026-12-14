@@ -54,7 +54,7 @@ in {
         cat > $out/bin/mount.fuse << 'EOF'
 #!/bin/sh
 export PATH="/usr/bin:/run/current-system/sw/bin:''${PATH:-}"
-exec ${pkgs.fuse}/bin/mount.fuse "$@"
+exec ${lib.getBin pkgs.fuse3}/bin/mount.fuse3 "$@"
 EOF
         chmod +x $out/bin/mount.fuse
       '')
@@ -100,7 +100,14 @@ EOF
         serviceConfig = {
           Type = "simple";
           ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p /media/psf";
-          ExecStart = "${prl-tools}/bin/prl_fsd -f /media/psf -o nosuid,nodev,noatime,big_writes,nonempty,uid=1000,gid=100";
+          # FUSE 3 (27.x tools) rejects the FUSE 2-only big_writes and
+          # nonempty options; big writes and non-empty mountpoints are
+          # its defaults. Under FUSE 3 the mount also shows as plain `fuse`
+          # unless fsname/subtype are set; set them to keep the
+          # `fuse.prl_fsd` type the 26.x tools' mount had. prlfsmountd
+          # still unmounts it on each automount run, as it did then, and
+          # Restart below remounts it.
+          ExecStart = "${prl-tools}/bin/prl_fsd -f /media/psf -o nosuid,nodev,noatime,uid=1000,gid=100,fsname=prl_fsd,subtype=prl_fsd";
           ExecStop = "${pkgs.util-linux}/bin/umount /media/psf";
           Restart = "on-failure";
           RestartSec = "5s";

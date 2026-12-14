@@ -1,10 +1,11 @@
 # Credit: https://github.com/wegank/nixos-config/tree/main/hardware/parallels-unfree
 { stdenv, lib, makeWrapper, p7zip, gawk, util-linux, libx11, libxcomposite
-, libxext, libxi, libxinerama, libxrandr, glib, dbus-glib, zlib, kernel
-, libsOnly ? false, fetchurl, undmg, perl, autoPatchelfHook, gnome2, fuse, }:
+, libxext, libxi, libxinerama, libxrandr, glib, dbus, dbus-glib, gtk3, wayland
+, zlib, kernel, libsOnly ? false, fetchurl, undmg, perl, autoPatchelfHook
+, fuse3, }:
 
 stdenv.mkDerivation rec {
-  version = "26.4.0-57513"; # Driverless version with virtio-vsock (matches host build)
+  version = "27.1.0-58756"; # Driverless version with virtio-vsock (matches host build)
   pname = "prl-tools";
 
   # We download the full distribution to extract prl-tools-lin.iso from
@@ -13,11 +14,18 @@ stdenv.mkDerivation rec {
     url = "https://download.parallels.com/desktop/v${
         lib.versions.major version
       }/${version}/ParallelsDesktop-${version}.dmg";
-    sha256 =
-      "sha256-Qkul+hZh0J7g8+D+T7RLmfrtK2i90+wlsrfm5tNaYug="; # 26.4.0-57513
+    # Same DMG and hash as nixpkgs 26.11's own prl-tools 27.1.0-58756.
+    hash = "sha256-3sh18YutPqbpLgLNXIe5pr9gMGx2z6RnWe7/3RJq7Vc=";
   };
 
-  patches = [ ./prlfsmountd-nixos.patch ];
+  # NixOS manages /etc/fstab declaratively (read-only); automounting must not
+  # touch it. Exact-match substitution instead of a context patch, so a moved
+  # line fails loudly rather than applying at an offset.
+  postPatch = ''
+    substituteInPlace tools/prlfsmountd.sh \
+      --replace-fail '[ -f /etc/fstab ] && touch -c /etc/fstab' \
+                     '# NixOS: /etc/fstab is read-only; skip touching it'
+  '';
 
   hardeningDisable = [ "pic" "format" ];
 
@@ -27,15 +35,18 @@ stdenv.mkDerivation rec {
 
   buildInputs = [ libxrandr libxext libx11 libxcomposite libxinerama ]
     ++ lib.optionals (!libsOnly) [
+      (lib.getLib stdenv.cc.cc)
       libxi
       glib
       dbus-glib
       zlib
-      gnome2.GConf
-      fuse
+      fuse3
     ];
 
-  runtimeDependencies = [ glib libxrandr gnome2.GConf ];
+  # Mirrors nixpkgs' prl-tools 27.1: prl_fsd dlopens libfuse3 (FUSE 2 was
+  # removed in 26.11), and the GUI agents dlopen dbus/gtk3. GConf, which
+  # 26.x's agents only ever dlopen'ed optionally, was removed in 26.11.
+  runtimeDependencies = [ dbus.lib fuse3.out glib.out gtk3.out libxrandr ];
 
   inherit libsOnly;
 
@@ -43,7 +54,7 @@ stdenv.mkDerivation rec {
     undmg "${src}"
     export sourceRoot=prl-tools-build
     7z x "Parallels Desktop.app/Contents/Resources/Tools/prl-tools-lin${
-      lib.optionalString stdenv.isAarch64 "-arm"
+      lib.optionalString stdenv.hostPlatform.isAarch64 "-arm"
     }.iso" -o$sourceRoot
     # Version 26+ uses driverless virtio-vsock, no kernel modules to extract
     if test -z "$libsOnly" && test -d "$sourceRoot/kmods"; then
@@ -57,11 +68,11 @@ stdenv.mkDerivation rec {
   scriptPath = lib.concatStringsSep ":"
     (lib.optionals (!libsOnly) [ "${util-linux}/bin" "${gawk}/bin" ]);
 
-  # No preBuild patch needed for 26.4.0-57513: the guest tools rewrote
+  # No preBuild patch needed since 26.4.0-57513: the guest tools rewrote
   # prlfsmountd.sh (per-share `mount -t fuse.prl_fsd` driven by --sf args),
   # so the old 26.1.x single-mount-all substitution no longer applies. Shared
   # folders are mounted by the prl-fsd-mount systemd service; the read-only
-  # /etc/fstab fix is still handled by prlfsmountd-nixos.patch.
+  # /etc/fstab fix is handled in postPatch above.
 
   buildPhase = ''
     # Version 26+ uses driverless virtio-vsock, no kernel modules to build
@@ -88,16 +99,16 @@ stdenv.mkDerivation rec {
         cp prl_fs_freeze/Snapshot/Guest/Linux/prl_freeze/prl_fs_freeze.ko $out/lib/modules/${kernelVersion}/extra
         cp prl_tg/Toolgate/Guest/Linux/prl_tg/prl_tg.ko $out/lib/modules/${kernelVersion}/extra
         ${
-          lib.optionalString stdenv.isAarch64
+          lib.optionalString stdenv.hostPlatform.isAarch64
           "cp prl_notifier/Installation/lnx/prl_notifier/prl_notifier.ko $out/lib/modules/${kernelVersion}/extra"
         }
       )
     fi
     ( # tools
       cd tools/tools${
-        if stdenv.isAarch64 then
+        if stdenv.hostPlatform.isAarch64 then
           "-arm64"
-        else if stdenv.isx86_64 then
+        else if stdenv.hostPlatform.isx86_64 then
           "64"
         else
           "32"
@@ -113,16 +124,19 @@ stdenv.mkDerivation rec {
         wrapProgram $out/sbin/prlfsmountd \
           --prefix PATH ':' "$scriptPath:$out/bin"
 
-        # Wrap GUI tools to add glib to LD_LIBRARY_PATH for dlopen support
+        # Wrap GUI tools so their dlopen calls find glib/xrandr/wayland
+        # (same library path nixpkgs' prl-tools 27.1 wraps with)
         for tool in prlcp prlcc prldnd prlshprof; do
           if test -f "$out/bin/$tool"; then
             wrapProgram "$out/bin/$tool" \
               --prefix LD_LIBRARY_PATH ':' "${
-                lib.makeLibraryPath [ glib gnome2.GConf libxrandr ]
+                lib.makeLibraryPath [ glib libxrandr wayland ]
               }"
           fi
         done
+        # Older tools shipped libPrl*.0.0 here; 27.x ships an empty lib/
         for i in lib/libPrl*.0.0; do
+          test -e "$i" || continue
           cp $i $out/lib
           ln -s $out/$i $out/''${i%.0.0}
         done
