@@ -93,6 +93,7 @@ in
 
   # Make cursor not tiny on HiDPI screens (Linux only)
   home.pointerCursor = lib.mkIf isLinux {
+    enable = true;
     name = "Adwaita";
     package = pkgs.adwaita-icon-theme;
     size = 32;

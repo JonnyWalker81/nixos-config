@@ -2,18 +2,18 @@
   description = "NixOS configuration and Home Manager configuration";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
 
     darwin.url = "github:lnl7/nix-darwin/master";
     darwin.inputs.nixpkgs.follows = "nixpkgs-unstable";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
     # nix-darwin follows nixpkgs-unstable, so Darwin systems evaluate against
-    # 26.11 pkgs. home-manager release-25.05 modules against that pkgs set emit
-    # deprecation warnings (stdenv.isLinux, xorg.lndir) and risk real breakage,
-    # so Darwin gets the matching home-manager master branch instead.
+    # unstable pkgs. Stable home-manager release modules against that pkgs set
+    # emit deprecation warnings and risk real breakage, so Darwin gets the
+    # matching home-manager master branch instead.
     home-manager-unstable.url = "github:nix-community/home-manager";
     home-manager-unstable.inputs.nixpkgs.follows = "nixpkgs-unstable";
     # Locks nixpkgs to an older version with an older Kernel that boots

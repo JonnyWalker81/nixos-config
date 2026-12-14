@@ -12,7 +12,7 @@
 {
   imports = [ ../modules/desktop ];
   boot.kernelPackages = pkgs.linuxPackages_6_6;
-  services.journald.extraConfig = "SystemMaxUse=100M";
+  services.journald.settings.Journal.SystemMaxUse = "100M";
   nix = {
     package = pkgs.nixVersions.latest;
 

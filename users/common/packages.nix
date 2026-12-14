@@ -102,7 +102,7 @@
     pkgs.clang
     pkgs.just
     pkgs.docker-compose
-    pkgs.postgresql_14
+    pkgs.postgresql_15 # 14 was removed in 26.11 (EOL); 15 is the closest supported client
     pkgs.feh
     pkgs.xplr
     pkgs.kitty

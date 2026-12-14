@@ -173,6 +173,7 @@ in {
 
   # Disable X11/Linux cursor configuration on macOS
   home.pointerCursor = lib.mkIf isLinux {
+    enable = true;
     name = "Adwaita";
     package = pkgs.adwaita-icon-theme;
     size = 32;
