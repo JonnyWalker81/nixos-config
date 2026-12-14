@@ -28,8 +28,16 @@
 ;; File Navigation
 ;; ----------------------------------------------------------------------------
 
+(defun jr/find-file-all (&optional dir)
+  "Find a file by name, including files ignored by git.
+With a prefix argument, ask which directory to search."
+  (interactive "P")
+  (let ((consult-fd-args (append consult-fd-args '("--no-ignore"))))
+    (consult-fd dir)))
+
 (map! :leader
       (:desc "file" :prefix "f"
+       :desc "Find file (all)" :n "a" #'jr/find-file-all
        :desc "Find File"      :n "f" #'find-file
        :desc "FZF find files" :n "h" #'my/fzf-git-files
        :desc "Find in buffer" :n "/" #'consult-line))
