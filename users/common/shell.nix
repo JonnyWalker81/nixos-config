@@ -185,9 +185,13 @@ in {
               fi
             done
           else
-            # On Linux, just add the keys normally
+            # On Linux, add only keys that need no passphrase, and never
+            # prompt here: Rex restores every pane at boot, so a prompt here
+            # left each restored pane waiting on its own. ssh adds passphrase
+            # keys on first use instead (AddKeysToAgent in git.nix), and the
+            # shared agent then serves every shell.
             for key in ~/.ssh/id_ed25519 ~/.ssh/id_rsa ~/.ssh/id_github; do
-              if [[ -f "$key" ]]; then
+              if [[ -f "$key" ]] && ssh-keygen -y -P "" -f "$key" >/dev/null 2>&1; then
                 ssh-add "$key" >/dev/null 2>&1 || true
               fi
             done
