@@ -38,10 +38,20 @@
 
   # emrex (users/doom.d/config-emrex.el): Emacs windows as Rex panes, the
   # Emacs side of neorex. `emrex [file...]` in a Rex pane opens a terminal
-  # frame on the Emacs daemon; -a '' starts the daemon first if none runs.
+  # frame on the Emacs daemon, starting the daemon first if none runs.
+  #
+  # The daemon starts from $HOME, not the caller's directory: started inside
+  # a direnv project (e.g. komodo), envrc exports during startup and its
+  # sentinel error ("End of buffer") kills the daemon before it is up.
+  # emacsclient still opens files relative to the caller's directory.
   home.packages = [
     (pkgs.writeShellScriptBin "emrex" ''
-      exec ${config.programs.emacs.finalPackage}/bin/emacsclient -t -a "" "$@"
+      emacs=${config.programs.emacs.finalPackage}/bin
+      if ! "$emacs/emacsclient" --eval t >/dev/null 2>&1; then
+        echo "emrex: starting the Emacs daemon..." >&2
+        (cd "$HOME" && "$emacs/emacs" --daemon) || exit
+      fi
+      exec "$emacs/emacsclient" -t "$@"
     '')
   ];
 }
