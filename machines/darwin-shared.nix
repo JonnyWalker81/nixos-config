@@ -12,8 +12,14 @@
   # (which shows "zsh" on every shell tab). Tab labels then follow the precmd/
   # preexec hook in users/common/shell.nix, which sets the title to the cwd
   # while idle and to "cwd: cmd" while a command is running.
+  #
+  # Autobalance splits off ("Autobalance splits" in Settings): neorex opens
+  # Neovim's windows as Rex panes, and with autobalance on Rex evens out every
+  # new split, so a sidebar opens at half the window instead of its own width.
+  # This applies to all splits; alt+space (pane.balance) evens panes on demand.
   system.defaults.CustomUserPreferences."com.superlogical.rex" = {
     "Workspace.prefersGeneratedTitles" = false;
+    "Workspace.balancesSplitsOnCreation" = false;
   };
 
   # users/cipher/darwin.nix and users/phantom/darwin.nix both set
