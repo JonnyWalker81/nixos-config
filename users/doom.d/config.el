@@ -288,6 +288,8 @@
 (load! "config-git-utils")
 (message "Loading config-diff-review...")
 (load! "config-diff-review")
+(message "Loading config-emrex...")
+(load! "config-emrex")
 
 (message "Doom config loaded successfully!")
 ;;; config.el ends here

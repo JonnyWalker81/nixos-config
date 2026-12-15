@@ -295,6 +295,12 @@
 ;; Jira integration (OrgLife hybrid) — pure elisp; pulls request/dash/s transitively
 (package! org-jira)
 
+;; emrex: Emacs windows as real Rex panes (the Emacs side of neorex). Each Rex
+;; pane runs `emacsclient -t' against one daemon; see config-emrex.el.
+(package! emrex
+  :recipe (:host github :repo "Kahnix/emrex")
+  :pin "3b126223cebbd03c0af948378bf872313729bb88")
+
 ;;; packages.el ends here
 
 ;; config-direnv.el is written against envrc's async export (`envrc-async',

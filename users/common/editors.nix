@@ -35,4 +35,13 @@
 
     '';
   };
+
+  # emrex (users/doom.d/config-emrex.el): Emacs windows as Rex panes, the
+  # Emacs side of neorex. `emrex [file...]` in a Rex pane opens a terminal
+  # frame on the Emacs daemon; -a '' starts the daemon first if none runs.
+  home.packages = [
+    (pkgs.writeShellScriptBin "emrex" ''
+      exec ${config.programs.emacs.finalPackage}/bin/emacsclient -t -a "" "$@"
+    '')
+  ];
 }
