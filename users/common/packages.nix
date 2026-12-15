@@ -186,5 +186,12 @@
     pkgs.swaylock
     pkgs.swayidle
     pkgs.swaynotificationcenter
+  ]
+  # neorex: Rex-native Neovim frontend. Run `neorex [file...]` in a Rex pane:
+  # one background nvim (the one on PATH) whose windows are real Rex panes.
+  # Upstream builds only x86_64-linux, aarch64-linux and aarch64-darwin, so
+  # the Intel-Mac vm-darwin host skips it instead of failing to evaluate.
+  ++ lib.optionals (inputs.neorex.packages ? ${pkgs.stdenv.hostPlatform.system}) [
+    inputs.neorex.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 }

@@ -45,6 +45,14 @@
     # query-crafter: own SQL TUI (binaries: query-crafter, qc)
     query-crafter.url = "github:JonnyWalker81/query-crafter";
 
+    # neorex: Rex-native Neovim frontend, built from source with Zig. Follows
+    # unstable, the channel upstream builds against, instead of pulling in a
+    # third nixpkgs.
+    neorex = {
+      url = "github:alexrlocke/neorex";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # nix-homebrew for managing Homebrew on macOS
     nix-homebrew.url = "github:zhaofengli-wip/nix-homebrew";
     homebrew-core = {
