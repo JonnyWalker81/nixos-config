@@ -1,0 +1,31 @@
+--- a/src/term/input.zig	2026-12-15 15:22:05
++++ b/src/term/input.zig	2026-12-15 15:22:13
+@@ -411,6 +411,17 @@
+                         self.record(byte);
+                         self.state = .osc;
+                     },
++                    // DCS, SOS, PM and APC strings are terminal replies as
++                    // well, such as XTVERSION's `ESC P > | name ESC \`, and
++                    // end the way OSC does. Neovim asks for XTVERSION; read
++                    // as keys, its reply leaves insert mode and runs the
++                    // terminal's name as normal-mode commands. With the kitty
++                    // keyboard protocol on, Alt+Shift+P never arrives as
++                    // ESC P.
++                    'P', 'X', '^', '_' => {
++                        self.record(byte);
++                        self.state = .osc;
++                    },
+                     0x1b => {
+                         // Two ESCs: the first was the Escape key; the second
+                         // starts something new.
+@@ -886,6 +897,10 @@
+ test "unknown and broken input" {
+     try expectEvents(&.{"\x1b[99X"}, &.{.{ .unknown = "\x1b[99X" }});
+     try expectEvents(&.{"\x1b]11;rgb:0/0/0\x07a"}, &.{ .{ .unknown = "\x1b]11;rgb:0/0/0\x07" }, testKey('a', .{}) });
++    // XTVERSION's DCS reply, and an APC string, are replies, not keys.
++    try expectEvents(&.{"\x1bP>|rex 1.0.2-preview.1\x1b\\a"}, &.{ .{ .unknown = "\x1bP>|rex 1.0.2-preview.1\x1b\\" }, testKey('a', .{}) });
++    try expectEvents(&.{ "\x1bP>|re", "x\x1b\\" }, &.{.{ .unknown = "\x1bP>|rex\x1b\\" }});
++    try expectEvents(&.{"\x1b_Gi=1;OK\x1b\\"}, &.{.{ .unknown = "\x1b_Gi=1;OK\x1b\\" }});
+     try expectEvents(&.{"\xc3a"}, &.{ testKey(std.unicode.replacement_character, .{}), testKey('a', .{}) });
+     try expectEvents(&.{"\x80"}, &.{testKey(std.unicode.replacement_character, .{})});
+ }

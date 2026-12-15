@@ -191,7 +191,15 @@
   # one background nvim (the one on PATH) whose windows are real Rex panes.
   # Upstream builds only x86_64-linux, aarch64-linux and aarch64-darwin, so
   # the Intel-Mac vm-darwin host skips it instead of failing to evaluate.
+  #
+  # Patched: neorex reads terminal replies in DCS form (XTVERSION's
+  # `ESC P >|rex … ESC \`, which Neovim asks for) as keystrokes. Over a remote
+  # Rex server the reply lands after a picker opens, drops it out of insert
+  # mode and runs "rex 1.0.2…" as normal-mode commands. Drop the patch once
+  # upstream ignores DCS/APC strings like it does OSC.
   ++ lib.optionals (inputs.neorex.packages ? ${pkgs.stdenv.hostPlatform.system}) [
-    inputs.neorex.packages.${pkgs.stdenv.hostPlatform.system}.default
+    (inputs.neorex.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../../pkgs/patches/neorex-ignore-dcs-replies.patch ];
+    }))
   ];
 }
