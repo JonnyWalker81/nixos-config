@@ -47,8 +47,31 @@ in {
   # exit 0, no window) on that context, so the ghostty input is pinned to
   # v1.1.3 (GL 3.3, no SSBOs) in flake.nix. Do not unpin it without moving
   # back to llvmpipe (LIBGL_ALWAYS_SOFTWARE=1), which costs several cores.
+  #
+  # The pinned build links ghostty's own nixpkgs (24.11, glibc 2.40), while
+  # libglvnd loads the EGL driver from /run/opengl-driver, i.e. the system
+  # Mesa. Since NixOS 26.11 that Mesa needs GLIBC_2.43, so the dlopen fails
+  # inside ghostty's process ("Failed to create EGL display", core dump).
+  # Point glvnd at the Mesa from ghostty's own nixpkgs instead. Drop the
+  # wrapper together with the pin.
   ghostty = if prev.stdenv.hostPlatform.isLinux then
-    inputs.ghostty.packages.${prev.stdenv.hostPlatform.system}.default
+    let
+      system = prev.stdenv.hostPlatform.system;
+      unwrapped = inputs.ghostty.packages.${system}.default;
+      mesaDrivers =
+        inputs.ghostty.inputs.nixpkgs-stable.legacyPackages.${system}.mesa.drivers;
+    in prev.symlinkJoin {
+      name = "ghostty-${unwrapped.version}";
+      inherit (unwrapped) version;
+      paths = [ unwrapped ];
+      nativeBuildInputs = [ prev.makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/ghostty \
+          --set __EGL_VENDOR_LIBRARY_FILENAMES \
+            ${mesaDrivers}/share/glvnd/egl_vendor.d/50_mesa.json
+      '';
+      meta = unwrapped.meta or { };
+    }
   else
     unstablePkgs.ghostty-bin;
 }
