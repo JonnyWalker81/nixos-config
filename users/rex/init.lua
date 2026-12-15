@@ -566,3 +566,17 @@ rex.bind("resize/shift+k", "pane.resize", { direction = "up",    amount = 15 })
 rex.bind("resize/shift+l", "pane.resize", { direction = "right", amount = 15 })
 rex.bind("resize/=",       "pane.balance")
 rex.bind("resize/enter",   "client.mode.exit")
+
+-- =========================================================================
+-- neorex (Rex-native Neovim frontend)
+-- =========================================================================
+-- neorex copies its prompt action to ~/.local/state/neorex/rex.lua each time
+-- it starts, and has Rex reload when that copy changes. Rex only lets actions
+-- from its own config open prompts, so neorex's Rex-native pickers and
+-- vim.ui.select/input need the file loaded here. pcall keeps this a no-op on
+-- servers where neorex has never run. HOME is checked first: a nil
+-- concatenation would raise outside the pcall (see rex_bin above).
+local neorex_home = os.getenv("HOME")
+if neorex_home then
+  pcall(dofile, neorex_home .. "/.local/state/neorex/rex.lua")
+end
