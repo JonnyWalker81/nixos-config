@@ -14,14 +14,6 @@
 -- Inspect bindings with:     rex keymap
 
 -- =========================================================================
--- Vim-style pane navigation (kept from previous config as a fallback)
--- =========================================================================
-rex.bind("ctrl+h", "pane.focus", { direction = "left" })
-rex.bind("ctrl+j", "pane.focus", { direction = "down" })
-rex.bind("ctrl+k", "pane.focus", { direction = "up" })
-rex.bind("ctrl+l", "pane.focus", { direction = "right" })
-
--- =========================================================================
 -- Sessions = DWM tags/workspaces (alt+1..9 jumps to session N)
 -- =========================================================================
 -- Aggregates sessions across the local server AND every registered remote
