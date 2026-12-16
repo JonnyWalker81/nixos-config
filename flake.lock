@@ -1038,14 +1038,15 @@
         "nixpkgs": [
           "nixpkgs-unstable"
         ],
-        "nixvim": "nixvim_2"
+        "nixvim": "nixvim_2",
+        "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1797385494,
-        "narHash": "sha256-m52UA52SOVw/JUozzzvoLzr5t+eh+5gUCmkHySuyuU4=",
+        "lastModified": 1797386709,
+        "narHash": "sha256-p9bL6ea9kbgnygUmZlbK9k4PGTC0gPLtvyWk46PE6PE=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "8e2a357b3f8f17ea5a7d415bdaad3f8b72a7f16c",
+        "rev": "09539755d39848e170b5d9c03c098fcafe25a30d",
         "type": "github"
       },
       "original": {
@@ -1114,6 +1115,22 @@
       "original": {
         "owner": "JonnyWalker81",
         "repo": "query-crafter",
+        "type": "github"
+      }
+    },
+    "rex-relay": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797331085,
+        "narHash": "sha256-sVFFTrBBISWqoMz2NuZ82Siga3lQQ2d1IsOYd0/oR2g=",
+        "owner": "crierr",
+        "repo": "rex-relay.nvim",
+        "rev": "5e67ad0541fa115ba03dc5cd056f1d86abaa11e0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "crierr",
+        "repo": "rex-relay.nvim",
         "type": "github"
       }
     },
