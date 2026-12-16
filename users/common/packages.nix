@@ -197,9 +197,16 @@
   # Rex server the reply lands after a picker opens, drops it out of insert
   # mode and runs "rex 1.0.2…" as normal-mode commands. Drop the patch once
   # upstream ignores DCS/APC strings like it does OSC.
+  # Also patched: a floating pane is sized from its floats with Rex's frame
+  # taken out of it, so a bordered one-line input (vim.ui.input, rex-relay's
+  # comment box, LSP rename) got a 1-row pane and showed only its top border.
+  # Short floats now get the frame added on instead.
   ++ lib.optionals (inputs.neorex.packages ? ${pkgs.stdenv.hostPlatform.system}) [
     (inputs.neorex.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-      patches = (old.patches or [ ]) ++ [ ../../pkgs/patches/neorex-ignore-dcs-replies.patch ];
+      patches = (old.patches or [ ]) ++ [
+        ../../pkgs/patches/neorex-ignore-dcs-replies.patch
+        ../../pkgs/patches/neorex-fit-short-floats.patch
+      ];
     }))
   ];
 }
