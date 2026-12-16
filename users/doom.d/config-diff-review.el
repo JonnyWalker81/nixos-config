@@ -111,9 +111,42 @@ are too."
      (concat remote "/" base)
      head)))
 
+;; ----------------------------------------------------------------------------
+;; Reviewing uncommitted changes
+;; ----------------------------------------------------------------------------
+;; Neovim's <leader>gvv (a bare :DiffviewOpen): what the worktree has not
+;; committed.  A review against the base "HEAD" is that, since the merge-base
+;; of HEAD with itself is HEAD; the file keeps the name, not the hash, so
+;; after a commit `gr' shows what is left.  Each worktree has its own file,
+;; under its own git directory.
+
+(defcustom jr/diff-review-uncommitted-untracked t
+  "Non-nil to show new files in `jr/diff-review-uncommitted'.
+git diff lists no untracked file, so they are added with `git add -N'
+(intent to add): the index then knows the path but none of its content,
+and nothing else about the worktree changes.  `git reset PATH' undoes it."
+  :type 'boolean
+  :group 'diff-review)
+
+(defun jr/diff-review-uncommitted ()
+  "Review this worktree's uncommitted changes, staged or not, against HEAD."
+  (interactive)
+  (require 'magit)
+  (require 'diff-review)
+  (let* ((default-directory (or (magit-toplevel) (user-error "Not in a git repository")))
+         (file (expand-file-name "review/uncommitted.json"
+                                 (magit-git-string "rev-parse" "--absolute-git-dir")))
+         (open (find-buffer-visiting file)))
+    (when-let* ((new (and jr/diff-review-uncommitted-untracked (magit-untracked-files))))
+      (magit-call-git "add" "-N" "--" new))
+    (diff-review-find-file file default-directory "HEAD")
+    ;; Already open: rescan, or it shows the changes as they were.
+    (when open (diff-review-refresh))))
+
 ;; Entry points under `SPC g v'. Direct SPC-sequences, not a `:prefix' cons,
 ;; which would recreate the `SPC g' keymap (see config-git-utils.el).
 (map! :leader
+      :desc "Review uncommitted"  "g v v" #'jr/diff-review-uncommitted
       :desc "Review pull request" "g v p" #'jr/diff-review-pull-request
       :desc "Review branch"       "g v b" #'diff-review-branch
       :desc "Open review file"    "g v f" #'diff-review-find-file)
