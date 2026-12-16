@@ -10,8 +10,13 @@
 ;; Start it with the `emrex' command (home-manager, users/common/editors.nix),
 ;; which runs `emacsclient -t' and starts the daemon when none is running.
 
-(use-package! emrex
-  :config
-  (emrex-mode 1))
+;; Not in doomed (~/Repositories/doomed): it shows one terminal frame and its
+;; emacsclient refuses -t, so emrex's splits, which open `emacsclient -t'
+;; panes, would fail there. Its launcher sets ROMACS_RUNTIME_ROOT; GNU Emacs
+;; never does.
+(unless (getenv "ROMACS_RUNTIME_ROOT")
+  (use-package! emrex
+    :config
+    (emrex-mode 1)))
 
 ;;; config-emrex.el ends here
