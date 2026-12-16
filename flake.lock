@@ -1041,11 +1041,11 @@
         "nixvim": "nixvim_2"
       },
       "locked": {
-        "lastModified": 1797369271,
-        "narHash": "sha256-TmqdJIyMKNaz1xGB1Y80n7HGnGSuekuPnhJOku4gZCU=",
+        "lastModified": 1797383813,
+        "narHash": "sha256-ey2NgMOUNc8dGNV3OH12OagbOgZYeviYsInCHtjhqo0=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "0fe1fce79f5c7fbd72117ce54ccee60210d3ab91",
+        "rev": "ebfc3d825b57ddcf2133d5b0ab03f8201f1fbb9d",
         "type": "github"
       },
       "original": {
