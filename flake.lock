@@ -1042,11 +1042,11 @@
         "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1797391018,
-        "narHash": "sha256-oUrHpgMe2SE/LxZu+bVot0OF/iaY5A0QBV8CgJ4c+7Y=",
+        "lastModified": 1797444954,
+        "narHash": "sha256-YTcdWT0wqPORlh45KcM+EIz0LtITI0ClU++1hS+E37w=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "e6ee1200483d9ed9d2b4b2bd7340f24285f15e24",
+        "rev": "bdcde762a53d7d3cb473abdbe1d02d3e25e1be76",
         "type": "github"
       },
       "original": {
