@@ -289,8 +289,12 @@
 (package! sql-indent)       ; Better SQL indentation
 
 ;; Pull-request-style review of a git diff (file tree, viewed marks, comment threads)
+;; Pinned at least to 329f96b, which passes --no-ext-diff: git.nix sets
+;; diff.external to difftastic, and without it git diff prints difftastic's
+;; side-by-side view, so a review finds no hunks and shows no removed lines.
 (package! diff-review
-  :recipe (:host github :repo "xiaoxinghu/diff-review"))
+  :recipe (:host github :repo "xiaoxinghu/diff-review")
+  :pin "11d991fb150259f1cbf937860c95a77468c7cf70")
 
 ;; Jira integration (OrgLife hybrid) — pure elisp; pulls request/dash/s transitively
 (package! org-jira)
