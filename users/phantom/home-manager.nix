@@ -14,7 +14,7 @@ let
   };
 in {
   # Import common configuration but with Darwin-specific conditionals
-  imports = [ common ];
+  imports = [ common ../common/ticket.nix ];
 
   # Disable Darwin application linking (workaround for home-manager bug)
   targets.darwin.currentHostDefaults."com.apple.controlcenter".BatteryShowPercentage =

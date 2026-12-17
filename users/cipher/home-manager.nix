@@ -15,7 +15,7 @@ let
   };
 in {
 
-  imports = [ common ] ++ lib.optionals isLinux [ ../hyprland.nix ];
+  imports = [ common ../common/ticket.nix ] ++ lib.optionals isLinux [ ../hyprland.nix ];
 
   # Disable the broken application/font linking on Darwin (home-manager bug with buildEnv)
   disabledModules = lib.optionals isDarwin [
