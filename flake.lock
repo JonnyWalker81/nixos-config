@@ -362,6 +362,22 @@
         "type": "github"
       }
     },
+    "guh": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794764358,
+        "narHash": "sha256-fb7zkG8ySt0z6/9K2neamaN6qjtrsL1ErgDcSrpvVRM=",
+        "owner": "justinmk",
+        "repo": "guh.nvim",
+        "rev": "bb67084d8a22ecfe12406c7e9e29b99db382cd6d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "justinmk",
+        "repo": "guh.nvim",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -1034,6 +1050,7 @@
     "nixvim": {
       "inputs": {
         "flake-utils": "flake-utils_3",
+        "guh": "guh",
         "neovim-nightly-overlay": "neovim-nightly-overlay_2",
         "nixpkgs": [
           "nixpkgs-unstable"
@@ -1042,11 +1059,11 @@
         "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1797446090,
-        "narHash": "sha256-JSJUBY/joQysfsm5Ns0dJMtkOEhnXTYo02VQFeSOMbo=",
+        "lastModified": 1797476179,
+        "narHash": "sha256-S19FfekTF3kgwXPuEQ/x3HKF65Y42IeKHZ1E2E1YfJI=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "d1e03db248b3aca0e600ea74f595312ef702e6dc",
+        "rev": "2657f1a92da645ac73472142228424658760f4ae",
         "type": "github"
       },
       "original": {
