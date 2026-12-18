@@ -3,12 +3,15 @@
 #   ticket OPP-412 fix print margins      # komodo worktree OPP-412-fix-print-margins
 #   ticket -r join-brain BUILD-300 spec   # a worktree of another workspace repo
 #   ticket OPP-412                        # back to OPP-412's session or worktree
+#   ticket caching spike                  # no ticket: worktree caching-spike
 #   ticket -S local OPP-412 ...           # on this machine instead of cipher
 #   ticket -S shadow-labs.jackal-gamut.ts.net OPP-412 ...   # on another Rex host
 #
 # It runs anywhere Rex does. It makes a Rex session named "<KEY> <slug>" on the
 # host (cipher unless -S or $TICKET_HOST says otherwise) and shows it in the Rex
-# app; if that session is already open it only shows it. The session's first
+# app; if that session is already open it only shows it. When the first word
+# is not a ticket key (letters, a dash, digits), there is no ticket: the words
+# are the session's title and the worktree is <slug> on branch jon/<slug>. The session's first
 # tab runs `ticket --setup` on the host, which
 #   - makes (or reuses) the worktree <workspace>/worktrees/<repo>/<KEY>-<slug>
 #     on a new branch jon/<KEY>-<slug> from the remote default branch, as the
@@ -21,9 +24,11 @@
 usage() {
   cat >&2 <<'EOF'
 usage: ticket [-S HOST|local] [-r REPO] KEY [slug words...]
+       ticket [-S HOST|local] [-r REPO] title words...
   ticket OPP-412 fix print margins      # komodo worktree OPP-412-fix-print-margins, on cipher
   ticket -r join-brain BUILD-300 spec   # a worktree of another workspace repo
   ticket OPP-412                        # back to OPP-412's session or worktree
+  ticket caching spike                  # no ticket: session "caching spike", worktree caching-spike
   ticket -S local OPP-412 ...           # on this machine instead of cipher
 EOF
   exit "${1:-2}"
@@ -48,11 +53,21 @@ done
 shift $((OPTIND - 1))
 [ $# -ge 1 ] || usage
 
-key="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
-shift
+# A ticket key is letters, a dash and digits (OPP-412); anything else starts a
+# title, and the session has no ticket.
+key=""
+if [[ "$1" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+$ ]]; then
+  key="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
+  shift
+fi
 words=("$@")
+title="${words[*]}"
 # "fix Print margins!" -> "fix-print-margins"
-slug="$(printf '%s' "${words[*]}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+slug="$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')"
+if [ -z "$key" ] && [ -z "$slug" ]; then
+  echo "ticket: \"$title\" has no letters or digits to name a worktree" >&2
+  usage
+fi
 
 # ---------------------------------------------------------------- launcher
 
@@ -71,7 +86,10 @@ show() {
 
 if ! $setup; then
   sessions="$(rexh ls --json)"
-  if [ -n "$slug" ]; then
+  if [ -z "$key" ]; then
+    label="$title"
+    open="$(jq -r --arg l "$label" '.sessions[] | select(.label == $l) | .session_id' <<<"$sessions")"
+  elif [ -n "$slug" ]; then
     label="$key $slug"
     open="$(jq -r --arg l "$label" '.sessions[] | select(.label == $l) | .session_id' <<<"$sessions")"
   else
@@ -90,7 +108,7 @@ if ! $setup; then
     show "$open"
     exit 0
   fi
-  session="$(rexh new "$label" --window claude --json -- ticket --setup -r "$repo" "$key" "${words[@]}" | jq -r '.session_id')"
+  session="$(rexh new "$label" --window claude --json -- ticket --setup -r "$repo" ${key:+"$key"} "${words[@]}" | jq -r '.session_id')"
   show "$session"
   echo "ticket: session \"$label\" on $host; its first tab makes the worktree, then starts Claude"
   exit 0
@@ -111,7 +129,9 @@ if [ "$repo" = join-workspace ]; then repo_dir="$workspace"; else repo_dir="$wor
 [ -e "$repo_dir/.git" ] || fail "no repo at $repo_dir"
 trees="$workspace/worktrees/$repo"
 
-if [ -n "$slug" ]; then
+if [ -z "$key" ]; then
+  name="$slug"
+elif [ -n "$slug" ]; then
   name="$key-$slug"
 else
   # No slug: reuse the ticket's only worktree, or name it after the key alone.
@@ -144,9 +164,12 @@ else
 fi
 
 # The session is "<KEY> <slug>", from the worktree's name, so reruns find it.
-rest="${name#"$key"}"
-rest="${rest#-}"
-rex session rename "$key${rest:+ $rest}" >/dev/null 2>&1 || true
+# Without a ticket the launcher already named it with the title.
+if [ -n "$key" ]; then
+  rest="${name#"$key"}"
+  rest="${rest#-}"
+  rex session rename "$key${rest:+ $rest}" >/dev/null 2>&1 || true
+fi
 
 rex window new nvim --cwd "$tree" --focus=false -- nvim >/dev/null || fail "could not open the Neovim tab"
 cd "$workspace" || fail "no workspace at $workspace"
