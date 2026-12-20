@@ -1059,11 +1059,11 @@
         "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1797799257,
-        "narHash": "sha256-0ALpEG2cxqqMtJKS8AcEn97HoxG8e2gBwJPpO1F2doU=",
+        "lastModified": 1797799405,
+        "narHash": "sha256-92QaBsty09njazvq4dh7HLJoSHlLm2d1+Q25b404m84=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "13830f9eab90f8f3c20155b40704af65f46dee90",
+        "rev": "9aaf44cd02fe2cd00c26dbd901bb4b7b93baa56b",
         "type": "github"
       },
       "original": {
