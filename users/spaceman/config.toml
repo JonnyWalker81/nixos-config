@@ -8,9 +8,13 @@
 # so tiling stays opt-in: Option+Shift+Space tiles (or floats) a window.
 #
 #   Option+1  Rex        Option+3  Emacs
-#   Option+2  Chrome     Option+4  Slack
+#   Option+2  Helium     Option+4  Slack
 #   Option+Tab           back to the previous workspace
 #   Option+Shift+N       send the focused window to workspace N
+#
+# Rex and Helium live on the external monitor (the built-in screen is
+# "main", so "secondary" is the external one); undocked, they fall back
+# to the laptop.
 version = 1
 
 [settings]
@@ -25,7 +29,7 @@ workspace = 1
 windows = "all"
 
 [[rules]]
-bundle_id = "com.google.Chrome"
+bundle_id = "net.imput.helium"
 action = "route"
 workspace = 2
 windows = "all"
@@ -45,11 +49,13 @@ windows = "all"
 # Switching to the workspace opens the app if it isn't running.
 [[workspaces]]
 workspace = 1
+monitor = "secondary"
 launch = "com.superlogical.rex"
 
 [[workspaces]]
 workspace = 2
-launch = "com.google.Chrome"
+monitor = "secondary"
+launch = "net.imput.helium"
 
 [[workspaces]]
 workspace = 3
