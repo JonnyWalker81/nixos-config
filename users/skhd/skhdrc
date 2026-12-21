@@ -1,0 +1,11 @@
+# skhd app hotkeys: bring an app to the front (launching it if closed)
+# without moving or resizing its windows. Deployed by services.skhd in
+# users/phantom/darwin.nix; edit here and rebuild.
+#
+# Ctrl+Cmd keeps clear of Spaceman's Option chords and of the Ctrl+Option
+# (C-M-) chords Emacs and the shell use.
+
+ctrl + cmd - r : open -b com.superlogical.rex       # Rex
+ctrl + cmd - b : open -b net.imput.helium           # Helium (browser)
+ctrl + cmd - e : open -b org.gnu.Emacs              # Emacs
+ctrl + cmd - s : open -b com.tinyspeck.slackmacgap  # Slack

@@ -22,6 +22,13 @@
   # Enable zsh system-wide
   programs.zsh.enable = true;
 
+  # skhd: global app hotkeys (Ctrl+Cmd+R Rex, +B Helium, ...). Needs
+  # Accessibility permission for the skhd binary.
+  services.skhd = {
+    enable = true;
+    skhdConfig = builtins.readFile ../skhd/skhdrc;
+  };
+
   # macOS-specific system settings
   system = {
     # Required for nix-darwin
