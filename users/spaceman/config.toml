@@ -1,0 +1,60 @@
+# Spaceman config (https://github.com/anomalyco/spaceman, docs/configuration.md).
+# Deployed read-only by home-manager to
+# ~/Library/Application Support/Spaceman/config.toml: edit it here and rebuild.
+# Check it with `spaceman config-check <path>`.
+#
+# The idea: one app per workspace, so Option+number jumps straight to it
+# (launching it if closed). Everything else opens floating at its own size,
+# so tiling stays opt-in: Option+Shift+Space tiles (or floats) a window.
+#
+#   Option+1  Rex        Option+3  Emacs
+#   Option+2  Chrome     Option+4  Slack
+#   Option+Tab           back to the previous workspace
+#   Option+Shift+N       send the focused window to workspace N
+version = 1
+
+[settings]
+# Open windows of unlisted apps floating instead of tiling them.
+float_new_windows = true
+
+# Every window of these apps goes to its workspace, not only the first.
+[[rules]]
+bundle_id = "com.superlogical.rex"
+action = "route"
+workspace = 1
+windows = "all"
+
+[[rules]]
+bundle_id = "com.google.Chrome"
+action = "route"
+workspace = 2
+windows = "all"
+
+[[rules]]
+bundle_id = "org.gnu.Emacs"
+action = "route"
+workspace = 3
+windows = "all"
+
+[[rules]]
+bundle_id = "com.tinyspeck.slackmacgap"
+action = "route"
+workspace = 4
+windows = "all"
+
+# Switching to the workspace opens the app if it isn't running.
+[[workspaces]]
+workspace = 1
+launch = "com.superlogical.rex"
+
+[[workspaces]]
+workspace = 2
+launch = "com.google.Chrome"
+
+[[workspaces]]
+workspace = 3
+launch = "org.gnu.Emacs"
+
+[[workspaces]]
+workspace = 4
+launch = "com.tinyspeck.slackmacgap"

@@ -110,10 +110,12 @@ in {
       "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   };
 
-  # dinky tiling window manager config (DWM-style bindings). dinky follows the
-  # symlink and reloads on change; the package itself is in darwin.nix.
-  xdg.configFile."dinky/dinky.toml" = lib.mkIf isDarwin {
-    source = ../dinky/dinky.toml;
+  # Spaceman window manager config; the app is a Homebrew cask in darwin.nix.
+  # Spaceman reloads it on change. Edits made in Spaceman's Settings replace
+  # this symlink and are moved aside (*.hm-backup) on the next rebuild, so
+  # keep changes in users/spaceman/config.toml.
+  home.file."Library/Application Support/Spaceman/config.toml" = lib.mkIf isDarwin {
+    source = ../spaceman/config.toml;
   };
 
   # macOS-specific services (disable Linux systemd services)

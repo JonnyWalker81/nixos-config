@@ -104,9 +104,9 @@
     ghostty
     # Carbonyl: Chromium-based web browser that runs in a terminal.
     carbonyl
-    # dinky: tiling window manager (config: users/dinky/dinky.toml). Lands in
-    # /Applications/Nix Apps/dinky.app, a stable path for its login item.
-    dinky
+    # dinky (pkgs/dinky.nix, users/dinky/dinky.toml) is off in favour of
+    # Spaceman (the anomaly-spaceman cask below); add `dinky` back here and
+    # its config in home-manager.nix to switch back. Never run both.
   ];
 
   # Fonts configuration for macOS
@@ -134,8 +134,10 @@
       # Example: "wget"
     ];
     casks = [
-      # GUI apps managed by Homebrew
-      # Example: "firefox"
+      # Spaceman tiling window manager (config: users/spaceman/config.toml).
+      # Not plain "spaceman": that cask is an unrelated Spaces menu bar app.
+      # The cask is auto_updates, so the app updates itself from here on.
+      "anomaly-spaceman"
     ];
   };
 }
