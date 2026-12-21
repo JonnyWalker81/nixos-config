@@ -7,14 +7,16 @@
 # (launching it if closed). Everything else opens floating at its own size,
 # so tiling stays opt-in: Option+Shift+Space tiles (or floats) a window.
 #
-#   Option+1  Rex        Option+3  Emacs
-#   Option+2  Helium     Option+4  Slack
+#   Option+1  Rex + Helium      Option+3  Emacs
+#                               Option+4  Slack
 #   Option+Tab           back to the previous workspace
 #   Option+Shift+N       send the focused window to workspace N
 #
-# Rex and Helium live on the external monitor (the built-in screen is
-# "main", so "secondary" is the external one); undocked, they fall back
-# to the laptop.
+# Rex and Helium share workspace 1 on the external monitor (the built-in
+# screen is "main", so "secondary" is the external one; undocked, it falls
+# back to the laptop). Flip between them with Option+1 again or
+# Option+backtick; Option+Shift+F stacks them full screen instead of side
+# by side.
 version = 1
 
 [settings]
@@ -31,7 +33,7 @@ windows = "all"
 [[rules]]
 bundle_id = "net.imput.helium"
 action = "route"
-workspace = 2
+workspace = 1
 windows = "all"
 
 [[rules]]
@@ -51,11 +53,6 @@ windows = "all"
 workspace = 1
 monitor = "secondary"
 launch = "com.superlogical.rex"
-
-[[workspaces]]
-workspace = 2
-monitor = "secondary"
-launch = "net.imput.helium"
 
 [[workspaces]]
 workspace = 3
