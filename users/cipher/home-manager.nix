@@ -26,6 +26,9 @@ in {
         enable = true;
         tailscale.enable = true;
       };
+      # `rex server install` left its own symlink here. home-manager backs up
+      # files that are in its way but refuses to replace foreign symlinks.
+      xdg.configFile."systemd/user/default.target.wants/rex.service".force = true;
     }
   ];
 

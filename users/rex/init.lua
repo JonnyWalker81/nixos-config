@@ -496,6 +496,178 @@ rex.bind("alt+]",       "session.next")     -- cycle to next session
 rex.bind("alt+[",       "session.previous") -- cycle to previous session
 
 -- =========================================================================
+-- Find Tab: every tab on every connected machine, named by what is in it
+-- =========================================================================
+-- Tabs that need an answer come first, then failed, finished, working and
+-- idle programs (newest first), then plain shells.
+local TAB_STATUS = { -- program state -> { sort rank, text shown }
+  blocked = { 1, "needs you" },
+  error   = { 2, "failed" },
+  done    = { 3, "done" },
+  working = { 4, "working" },
+  idle    = { 5, "idle" },
+}
+local PROGRAM_RANK, SHELL_RANK = 6, 7
+local SHELLS = { zsh = true, bash = true, fish = true, sh = true }
+local TAB_HOSTS = {} -- host_id -> the short name used in PEERS
+for _, peer in ipairs(PEERS) do TAB_HOSTS[peer.host_id] = peer.name end
+
+local function short_path(p)
+  p = p:gsub("^/Users/[^/]+", "~"):gsub("^/home/[^/]+", "~")
+  return (p:gsub("^~/Repositories/", ""))
+end
+
+local function describe_pane(call, session_id, block, focused)
+  local function ask(method)
+    return call("block.method", { session_id = session_id, block_id = block.block_id, method = method }) or {}
+  end
+  local pane = { name = block.label or "pane", rank = SHELL_RANK, at = "", focused = focused }
+  if block.flavor ~= "com.superlogical.terminal.shell" then return pane end
+
+  local title = ask("title")
+  local name = (title.title or ""):gsub("^[%w._-]+@[%w._-]+:", "")
+  -- Drop a leading spinner or status glyph (any non-ASCII character).
+  name = name:gsub("^[\128-\255]+%s+", "")
+  if name ~= "" then pane.name = short_path(name) end
+  local program = title.owner and title.owner.name or ""
+  if program ~= "" and not SHELLS[program] then
+    pane.rank = PROGRAM_RANK
+    pane.program = program:match("claude") and "claude" or program
+    -- A shell's title is already its folder; a program's usually isn't.
+    local dir = (ask("pwd").pwd or ""):gsub("^file://[^/]*", "")
+    pane.dir = short_path(dir)
+  end
+  for _, r in ipairs(ask("program_status").records or {}) do
+    -- Records with an id are a program's background jobs, not the program.
+    local status = not r.id and TAB_STATUS[r.state]
+    if status then
+      pane.rank, pane.status, pane.at = status[1], status[2], r.updated_at or ""
+    end
+  end
+  return pane
+end
+
+local function collect_tabs(call, host, tabs)
+  local list, err = call("session.list")
+  if not list then return err end
+  for _, s in ipairs(list.sessions or {}) do
+    local view = call("session.view", { session_id = s.session_id })
+    for i, w in ipairs(view and view.windows or {}) do
+      local panes = {}
+      for _, layer in ipairs(w.layers or {}) do
+        for _, b in ipairs(layer.blocks or {}) do
+          table.insert(panes, describe_pane(call, s.session_id, b, b.block_id == w.focused_block_id))
+        end
+      end
+      table.sort(panes, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.focused and not b.focused
+      end)
+      if panes[1] then
+        table.insert(tabs, {
+          host = host, session_id = s.session_id, session = s.label,
+          window_id = w.window_id, index = i, panes = panes, order = #tabs,
+          -- Rex calls an unnamed tab "Window <hex>".
+          label = not (w.label or ""):match("^Window %x+$") and w.label or nil,
+        })
+      end
+    end
+  end
+end
+
+local function tab_item(tab)
+  local main = tab.panes[1]
+  local title = main.name
+  if tab.label and tab.label ~= main.program then
+    title = tab.label .. ": " .. title
+  elseif not main.program then
+    -- Many shells share a folder, so say whose shell it is.
+    title = tab.session .. ": " .. title
+  end
+  local about = { tab.host, tab.session .. " #" .. tab.index }
+  if main.dir and main.dir ~= "" then table.insert(about, main.dir) end
+  if #tab.panes > 1 then table.insert(about, #tab.panes .. " panes") end
+  return {
+    id = tab.window_id, title = title, subtitle = table.concat(about, "  ·  "),
+    icon = main.program == "claude" and "star" or main.program and "code" or "terminal",
+    detail = main.status or main.program,
+  }
+end
+
+-- The Rex app that ran the action, as the server behind `call` knows it.
+local function app_client_on(call, label)
+  local list = call("client.list") or {}
+  for _, c in ipairs(list.clients or {}) do
+    local info = c.info or {}
+    if info.kind == "app" and info.label == label and c.connection_state == "connected" then
+      return c.client_id
+    end
+  end
+end
+
+rex.action{
+  name = "find_tab",
+  title = "Find Tab…",
+  category = "Tabs",
+  keywords = "search switch jump claude session window",
+  args = { list = "boolean?" }, -- list=true returns the rows without asking
+  run = function(ctx, args)
+    local self_status = rex.call("server.status")
+    local tabs, seen = {}, { [self_status.host_id] = true }
+    collect_tabs(rex.call, TAB_HOSTS[self_status.host_id] or "here", tabs)
+    for _, host in ipairs(rex.servers()) do
+      local call = rex.server(host).call
+      -- The app's connections already see every session. Never do this for
+      -- them: it would replace the events the app asked for.
+      if ctx.origin ~= "key" and ctx.origin ~= "palette" then
+        call("session.attach_all", { event_scope = "session" })
+      end
+      local st = call("server.status")
+      if st and not seen[st.host_id] then
+        seen[st.host_id] = true
+        local first = #tabs + 1
+        collect_tabs(call, TAB_HOSTS[st.host_id] or host, tabs)
+        for i = first, #tabs do tabs[i].call = call end
+      end
+    end
+    table.sort(tabs, function(a, b)
+      local x, y = a.panes[1], b.panes[1]
+      if x.rank ~= y.rank then return x.rank < y.rank end
+      if x.at ~= y.at then return x.at > y.at end
+      return a.order < b.order
+    end)
+
+    local items, by_id = {}, {}
+    for _, tab in ipairs(tabs) do
+      by_id[tab.window_id] = tab
+      table.insert(items, tab_item(tab))
+    end
+    if args.list then return { items = items } end
+
+    local id, why, detail = rex.ui.pick{ title = "Find Tab", placeholder = "Topic, PR, session or folder", items = items }
+    if id == nil then
+      if why ~= "cancelled" then error("find_tab: " .. why .. " " .. (detail or ""), 0) end
+      return
+    end
+    local tab = by_id[id]
+    local target = { session_id = tab.session_id, window_id = id }
+    if not tab.call then
+      rex.client.queue("session.select", target)
+      return
+    end
+    -- Another machine's session: ask the app through that machine's server.
+    local me = rex.call("client.inspect", { client_id = ctx.client_id })
+    local label = me and me.client and me.client.info and me.client.info.label
+    local app = app_client_on(tab.call, label)
+    if not app then error("find_tab: this app isn't connected to " .. tab.host, 0) end
+    local _, err = tab.call("client.perform", { client_id = app, action = "session.select", args = target })
+    if err ~= nil then error("find_tab: " .. tostring(err), 0) end
+  end,
+}
+
+rex.bind("alt+g", "find_tab")
+
+-- =========================================================================
 -- Web browser: Carbonyl in a split pane
 -- =========================================================================
 -- `Browse…` opens carbonyl as a new horizontal split beside the focused pane.
