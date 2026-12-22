@@ -87,8 +87,8 @@
                      (c "https://github.com/tree-sitter/tree-sitter-c")
                      (cpp "https://github.com/tree-sitter/tree-sitter-cpp")
                      (toml "https://github.com/tree-sitter/tree-sitter-toml")
-                     (tsx . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "tsx/src"))
-                     (typescript . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.20.3" "typescript/src"))
+                     (tsx . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.23.2" "tsx/src"))
+                     (typescript . ("https://github.com/tree-sitter/tree-sitter-typescript" "v0.23.2" "typescript/src"))
                      (yaml . ("https://github.com/ikatyang/tree-sitter-yaml" "v0.5.0"))
                      (prisma "https://github.com/victorhqc/tree-sitter-prisma")))
             (condition-case grammar-err
