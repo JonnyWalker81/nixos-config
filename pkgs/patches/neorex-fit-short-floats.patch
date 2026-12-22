@@ -1,7 +1,6 @@
-diff -ru a/src/daemon/Daemon.zig c/src/daemon/Daemon.zig
---- a/src/daemon/Daemon.zig	2026-12-15 15:22:05
-+++ b/src/daemon/Daemon.zig	2026-12-15 19:16:08
-@@ -103,6 +103,10 @@
+--- a/src/model/geometry.zig	2026-12-21 20:30:18
++++ b/src/model/geometry.zig	2026-12-21 20:30:18
+@@ -14,6 +14,10 @@
  /// Only a first guess: once made, its floats fit whatever size it is.
  const layer_frame = [2]i32{ 3, 2 };
  
@@ -9,18 +8,18 @@ diff -ru a/src/daemon/Daemon.zig c/src/daemon/Daemon.zig
 +/// none of their rows are lost to it.
 +const short_float_rows = 5;
 +
- pub fn deinit(self: *Daemon) void {
-     // The tab and the launching pane stay open after we exit. Give the tab
-     // back its default name and the pane its old label, and clear the title
-@@ -922,7 +926,10 @@
-     const sh: f64 = @floatFromInt(grid1.height);
-     const b = g.box;
-     const cells_w = @max(b[2], layer_frame[0] + 1);
--    const cells_h = @max(b[3], layer_frame[1] + 1);
+ /// Bounds for a floating pane around a group of floats at `box` (row, col,
+ /// width and height on grid 1). They are the cells the floats asked for,
+ /// with the frame Rex draws inside them, so the pane covers nothing the
+@@ -26,7 +30,10 @@
+     const sw: f64 = @floatFromInt(width);
+     const sh: f64 = @floatFromInt(height);
+     const cells_w = @max(box[2], layer_frame[0] + 1);
+-    const cells_h = @max(box[3], layer_frame[1] + 1);
 +    // A short float, such as a bordered one-line input (3 rows), would lose
 +    // most of its rows to the frame and show only its top border: grow its
 +    // pane by the frame so all of it shows. Tall ones, as pickers, refit.
-+    const cells_h = @max(b[3], layer_frame[1] + @min(b[3], short_float_rows));
++    const cells_h = @max(box[3], layer_frame[1] + @min(box[3], short_float_rows));
      const w = @min(@as(f64, @floatFromInt(cells_w)) / sw, 1);
      const h = @min(@as(f64, @floatFromInt(cells_h)) / sh, 1);
-     const col = b[1] - @divFloor(cells_w - b[2], 2);
+     const col = box[1] - @divFloor(cells_w - box[2], 2);

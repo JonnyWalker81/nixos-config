@@ -34,6 +34,10 @@
     nixvim = {
       url = "github:JonnyWalker81/cipher-nixvim";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
+      # The nightly neovim must be built from the same nixpkgs as its lua
+      # plugins. Left on the overlay's own pin, the two drift apart on any
+      # stdenv rebuild and buildEnv fails on two conflicting luajit paths.
+      inputs.neovim-nightly-overlay.inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
     # DankMono font
