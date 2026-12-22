@@ -68,15 +68,31 @@ if [[ -z "$SESSION_ID" ]]; then
 fi
 log "Using session $SESSION_ID"
 
+# Local edits on cipher block the pull, so they are stashed first (never
+# dropped): the pushed commit is the source of truth for this sync.
 REMOTE_CMD="set -euo pipefail
 cd '$CIPHER_REPO'
+if [[ -n \"\$(git status --porcelain)\" ]]; then
+  echo '==> stashing local changes on cipher (restore with: git stash pop)'
+  git status --short
+  git stash push -u -m \"sync-rebuild \$(date +%Y-%m-%dT%H:%M:%S)\"
+fi
 echo '==> git pull'
 git pull --ff-only
 echo '==> nixos-rebuild switch --flake .#${CIPHER_FLAKE_ATTR}'
 sudo nixos-rebuild switch --flake '.#${CIPHER_FLAKE_ATTR}'"
 
 log "Running rebuild on $CIPHER_SERVER (watch block in Rex app)"
-rex -S "$CIPHER_SERVER" run -s "$SESSION_ID" --wait -- \
-  bash -lc "$REMOTE_CMD"
+RUN_OUT="$(mktemp)"
+trap 'rm -f "$RUN_OUT"' EXIT
+if ! rex -S "$CIPHER_SERVER" run -s "$SESSION_ID" --wait -- \
+  bash -lc "$REMOTE_CMD" | tee "$RUN_OUT"; then
+  BLOCK_ID="$(grep -o 'block:[0-9a-f-]*' "$RUN_OUT" | head -n1 || true)"
+  if [[ -n "$BLOCK_ID" ]]; then
+    printf '\033[1;31m--- last output from %s on %s ---\033[0m\n' "$BLOCK_ID" "$CIPHER_SERVER" >&2
+    rex -S "$CIPHER_SERVER" capture -b "$BLOCK_ID" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 40 >&2 || true
+  fi
+  die "rebuild on $CIPHER_SERVER failed"
+fi
 
 log "Done."
