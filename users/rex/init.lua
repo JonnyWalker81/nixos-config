@@ -544,6 +544,50 @@ rex.action{
 rex.bind("alt+b", "browse", { url = BROWSE_DEFAULT_URL })
 
 -- =========================================================================
+-- File browser and viewer (built into Rex 1.1+)
+-- =========================================================================
+-- Opens beside the focused pane, in that pane's directory. With a path, a
+-- folder opens in the browser and a file in the viewer; `rv` in shell.nix
+-- passes one. Servers older than 1.1 lack both blocks and report not_found.
+rex.action{
+  name = "files",
+  title = "File Browser",
+  category = "Files",
+  keywords = "viewer open browse folder",
+  args = { path = "string?" },
+  run = function(ctx, args)
+    local path = args.path
+    local pane = rex.block()
+    -- Only terminals have list_dir; from any other pane, start at home.
+    local dir = pane and pane:list_dir{ path = path or "", limit = 1 }
+    if path and dir and dir.status == "missing" then
+      error("no such file or folder: " .. path, 0)
+    end
+
+    local block
+    if path and dir and dir.status == "not_dir" then
+      block = { flavor = "com.superlogical.viewer.file", options = { path = dir.path } }
+    else
+      block = {
+        flavor  = "com.superlogical.fs.browser",
+        options = { working_dir = dir and dir.status == "ok" and dir.path or path or "~" },
+      }
+    end
+
+    local _, err = rex.session.new_split{
+      anchor_id = ctx.block_id,
+      direction = "horizontal",
+      side      = "after",
+      focus     = true,
+      layout    = rex.layout.block(block),
+    }
+    if err ~= nil then error(err, 0) end
+  end,
+}
+
+rex.bind("alt+f", "files")
+
+-- =========================================================================
 -- Resize mode (alt+r then hjkl, Esc or Return to leave)
 -- =========================================================================
 rex.mode("resize", { exclusive = true })

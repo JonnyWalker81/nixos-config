@@ -213,6 +213,14 @@ in {
       add-zsh-hook precmd  precmd_rex_title
       add-zsh-hook preexec preexec_rex_title
 
+      # rv [path]: open a folder in Rex's file browser, or a file in its viewer,
+      # beside this pane. The `files` action is in users/rex/init.lua (alt+f).
+      rv() {
+        [[ -n $REX_BLOCK ]] || { print -u2 "rv: not in a Rex pane"; return 1 }
+        local target=''${1:-.}
+        rex do files -b "$REX_BLOCK" path="''${target:A}"
+      }
+
       # Show system info on new terminal
       fastfetch
 
