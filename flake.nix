@@ -57,6 +57,13 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Rex server for cipher: the prebuilt release binary, on the preview channel
+    # to match the Mac app. Upgrade with `nix flake update rex`.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/preview.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # nix-homebrew for managing Homebrew on macOS
     nix-homebrew.url = "github:zhaofengli-wip/nix-homebrew";
     homebrew-core = {
