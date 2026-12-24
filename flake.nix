@@ -64,6 +64,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # disko: disk layout for contabo, applied when it is installed
+    disko.url = "github:nix-community/disko/latest";
+    disko.inputs.nixpkgs.follows = "nixpkgs";
+
     # nix-homebrew for managing Homebrew on macOS
     nix-homebrew.url = "github:zhaofengli-wip/nix-homebrew";
     homebrew-core = {
@@ -134,6 +138,12 @@
       nixosConfigurations.vm-intel = mkSystem "vm-intel" {
         system = "x86_64-linux";
         user = "jrothberg";
+      };
+
+      nixosConfigurations.contabo = mkSystem "contabo" {
+        system = "x86_64-linux";
+        user = "memento";
+        extraModules = [ inputs.disko.nixosModules.disko ];
       };
 
       darwinConfigurations.vm-darwin = mkSystem "vm-darwin" {
