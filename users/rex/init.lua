@@ -439,6 +439,65 @@ rex.action{
   end,
 }
 
+-- Forward ports from this machine to the same ports on a host's localhost,
+-- like `rex -S host forward new -L port:localhost:port`. Ports that already
+-- have a forward are skipped, so the action is safe to repeat. The forwards
+-- outlive the action; close them with `rex -S host forward close`.
+local function forward_ports(host, ports)
+  local opts = { timeout = 8, env = exec_env() }
+  local r = rex.exec({ rex_bin(), "-S", host, "forward", "ls", "--json" }, opts)
+  if not r or not r.ok then return nil, "cannot reach " .. host end
+  local listed = r.stdout ~= "" and rex.json.decode(r.stdout) or nil
+  local have = {}
+  for _, f in ipairs(listed and listed.forwards or {}) do
+    local port = f.state == "active" and f.direction == "local"
+      and f.listen and f.listen:match(":(%d+)$")
+    if port then have[tonumber(port)] = true end
+  end
+
+  local argv = { rex_bin(), "-S", host, "forward", "new" }
+  local missing = 0
+  for _, port in ipairs(ports) do
+    if not have[port] then
+      argv[#argv + 1] = "-L"
+      argv[#argv + 1] = port .. ":localhost:" .. port
+      missing = missing + 1
+    end
+  end
+  if missing == 0 then return 0 end
+
+  -- A forward is a block in a session, and the CLI refuses to guess which
+  -- one when the host has several.
+  local s = rex.exec({ rex_bin(), "-S", host, "ls", "--json" }, opts)
+  local sessions = s and s.ok and s.stdout ~= "" and rex.json.decode(s.stdout) or nil
+  local session_id = sessions and sessions.sessions and sessions.sessions[1]
+    and sessions.sessions[1].session_id
+  if not session_id then
+    local n = rex.exec({ rex_bin(), "-S", host, "new", "forwards", "--json" }, opts)
+    local created = n and n.ok and n.stdout ~= "" and rex.json.decode(n.stdout) or nil
+    session_id = created and created.session_id
+  end
+  if not session_id then return nil, "no session on " .. host end
+  argv[#argv + 1] = "-s"
+  argv[#argv + 1] = session_id
+
+  local handle, err = rex.exec.start(argv, { detach = true, env = exec_env() })
+  if not handle then return nil, err end
+  return missing
+end
+
+-- Komodo dev site on the contabo VPS: UI on 3000, API on 3001.
+rex.action{
+  name = "komodo_forward",
+  title = "Forward Komodo Ports from contabo (3000, 3001)",
+  category = "Host",
+  run = function(ctx, args)
+    local started, err = forward_ports("contabo", { 3000, 3001 })
+    if not started then error("komodo_forward: " .. tostring(err)) end
+  end,
+}
+rex.bind("alt+shift+f", "komodo_forward")
+
 -- The session_diag action is available from the command palette
 -- (shift+cmd+p → "Diagnose Session Aggregation") and writes to
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.

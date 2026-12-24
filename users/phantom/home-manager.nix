@@ -63,6 +63,10 @@ in {
     # Second Claude Code account, with its own login, settings and history
     claude-join = "CLAUDE_CONFIG_DIR=$HOME/.claude-join claude";
 
+    # Forward the komodo UI (3000) and API (3001) from the contabo VPS.
+    # The komodo_forward action is defined in users/rex/init.lua.
+    komodo-fwd = "rex do komodo_forward";
+
     # Override Linux-specific aliases for macOS
     pbcopy = lib.mkForce "pbcopy"; # Use native macOS pbcopy
     pbpaste = lib.mkForce "pbpaste"; # Use native macOS pbpaste
