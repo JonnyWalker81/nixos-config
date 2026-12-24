@@ -60,6 +60,9 @@ in {
     brewup = "brew update && brew upgrade";
     finder = "open -a Finder";
 
+    # Second Claude Code account, with its own login, settings and history
+    claude-join = "CLAUDE_CONFIG_DIR=$HOME/.claude-join claude";
+
     # Override Linux-specific aliases for macOS
     pbcopy = lib.mkForce "pbcopy"; # Use native macOS pbcopy
     pbpaste = lib.mkForce "pbpaste"; # Use native macOS pbpaste
