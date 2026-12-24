@@ -1,7 +1,9 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, headless, ... }:
 
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+
+  repo = "${config.home.homeDirectory}/nixos-config";
 
   zoxide = pkgs.zoxide;
   zoxideBin = zoxide + "/bin/zoxide";
@@ -46,29 +48,29 @@ in {
 
     # Display profile shortcuts
     dp =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh";
+      "${repo}/scripts/display-profiles/display-switcher.sh";
     dp-hidpi =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh hidpi";
+      "${repo}/scripts/display-profiles/display-switcher.sh hidpi";
     dp-retina =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh retina";
+      "${repo}/scripts/display-profiles/display-switcher.sh retina";
     dp-standard =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh standard";
+      "${repo}/scripts/display-profiles/display-switcher.sh standard";
     dp-present =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh present";
+      "${repo}/scripts/display-profiles/display-switcher.sh present";
     dp-ultrawide =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh ultrawide";
+      "${repo}/scripts/display-profiles/display-switcher.sh ultrawide";
     dp-auto =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh auto";
+      "${repo}/scripts/display-profiles/display-switcher.sh auto";
     dp-current =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh current";
+      "${repo}/scripts/display-profiles/display-switcher.sh current";
     dp-list =
-      "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh list";
+      "${repo}/scripts/display-profiles/display-switcher.sh list";
     prl-display = "parallels-display-info";
 
     # SSH key management
-    ssh-keys = "/home/cipher/nixos-config/scripts/ssh-key-manager.sh";
-    ssh-add-keys = "/home/cipher/nixos-config/scripts/ssh-key-manager.sh add";
-    ssh-status = "/home/cipher/nixos-config/scripts/ssh-key-manager.sh status";
+    ssh-keys = "${repo}/scripts/ssh-key-manager.sh";
+    ssh-add-keys = "${repo}/scripts/ssh-key-manager.sh add";
+    ssh-status = "${repo}/scripts/ssh-key-manager.sh status";
   };
 
   programs.zsh = {
@@ -106,27 +108,27 @@ in {
 
       # Display profile management
       dp =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh";
+        "${repo}/scripts/display-profiles/display-switcher.sh";
       dp-hidpi =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh hidpi";
+        "${repo}/scripts/display-profiles/display-switcher.sh hidpi";
       dp-retina =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh retina";
+        "${repo}/scripts/display-profiles/display-switcher.sh retina";
       dp-standard =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh standard";
+        "${repo}/scripts/display-profiles/display-switcher.sh standard";
       dp-present =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh present";
+        "${repo}/scripts/display-profiles/display-switcher.sh present";
       dp-ultrawide =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh ultrawide";
+        "${repo}/scripts/display-profiles/display-switcher.sh ultrawide";
       dp-auto =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh auto";
+        "${repo}/scripts/display-profiles/display-switcher.sh auto";
       dp-current =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh current";
+        "${repo}/scripts/display-profiles/display-switcher.sh current";
       dp-list =
-        "/home/cipher/nixos-config/scripts/display-profiles/display-switcher.sh list";
+        "${repo}/scripts/display-profiles/display-switcher.sh list";
       prl-display = "parallels-display-info";
 
       # SSH agent management
-      ssh-cleanup = "/home/cipher/nixos-config/scripts/cleanup-ssh-agents.sh";
+      ssh-cleanup = "${repo}/scripts/cleanup-ssh-agents.sh";
 
       # CodeRabbit CLI
       cr = "coderabbit";
@@ -199,9 +201,9 @@ in {
         fi
       fi
 
-      source ~/.bash_join_db
+      [[ ! -r ~/.bash_join_db ]] || source ~/.bash_join_db
 
-      [[ ! -r /home/cipher/.opam/opam-init/init.zsh ]] || source /home/cipher/.opam/opam-init/init.zsh  > /dev/null 2> /dev/null
+      [[ ! -r ~/.opam/opam-init/init.zsh ]] || source ~/.opam/opam-init/init.zsh  > /dev/null 2> /dev/null
 
       source <(fzf --zsh)
 

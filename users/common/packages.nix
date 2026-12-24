@@ -3,20 +3,14 @@
   lib,
   pkgs,
   inputs,
+  headless,
   ...
 }:
 
 {
   home.packages = [
-    # Programming fonts
-    pkgs.cascadia-code
-    pkgs.jetbrains-mono
-    pkgs.victor-mono
-    pkgs.input-fonts
-    (if pkgs.stdenv.hostPlatform.isDarwin then pkgs.iosevka-bin else pkgs.iosevka)
     pkgs.ripgrep
     pkgs.fd
-    pkgs.monaspace
     pkgs.zoxide
     pkgs.bat
     pkgs.delta
@@ -26,8 +20,6 @@
     pkgs.k9s
     pkgs.procs
     pkgs.graphviz
-    pkgs.fira-code
-    pkgs.fira-code-symbols
     pkgs.llvm
     pkgs.bind
     pkgs.pandoc
@@ -87,28 +79,21 @@
     # herdr: terminal workspace manager for AI coding agents,
     # plus the herd-claude launcher (spawn many Claude instances at once)
     pkgs.herdr
-    pkgs.herd-claude
+    # Ghostty is only for opening its own window from a desktop launcher, and
+    # ours is built from source.
+    (if headless then pkgs.herd-claude.override { ghostty = null; } else pkgs.herd-claude)
     pkgs.gh
   ]
   ++ lib.optionals (!pkgs.stdenv.hostPlatform.isDarwin) [
-    # Packages with wayland dependencies (Linux only)
+    # Linux only
     pkgs.qemu
-    pkgs.pgmanage
-    pkgs.pgadmin4
     pkgs.nixvim # Neovim with cipher-nixvim config (has wayland clipboard deps)
-    pkgs.libreoffice
-    pkgs.chromium
     pkgs.rustup
     pkgs.clang
     pkgs.just
     pkgs.docker-compose
     pkgs.postgresql_15 # 14 was removed in 26.11 (EOL); 15 is the closest supported client
-    pkgs.feh
     pkgs.xplr
-    pkgs.kitty
-    pkgs.font-awesome_5
-    pkgs.powerline-fonts
-    pkgs.powerline-symbols
     pkgs.openssl
     pkgs.lsof
     pkgs.gnupg
@@ -117,29 +102,15 @@
     pkgs.bottom
     pkgs.kubernetes-helm
     pkgs.unzip
-    pkgs.lapce
     pkgs.terraform
 
     pkgs.sqlite
-    pkgs.acpi
     pkgs.golangci-lint
     pkgs.kubernetes
-    pkgs.pcmanfm
-    pkgs.nemo
-    pkgs.rofi
-    pkgs.vscode
-    pkgs.haskellPackages.libmpd
-    pkgs.haskellPackages.xmobar
-    pkgs.nyxt
     pkgs.ssm-session-manager-plugin
     pkgs.bun
-    pkgs.wezterm
-    pkgs.ghostty # Now using nixpkgs version which supports macOS
     pkgs.zellij
-    pkgs.gtk3
     pkgs.teller
-    pkgs.warp-terminal
-    pkgs.google-chrome # official arm64 Linux build (unfree)
     pkgs.fastfetch
 
     # CLI tools that used to be `cargo install`ed into ~/.cargo/bin. Those
@@ -162,30 +133,6 @@
         inputs.query-crafter.packages.${pkgs.stdenv.hostPlatform.system}.default
       }/bin/query-crafter "$@"
     '')
-
-    # Omarchy-style DWM/X11 desktop tools
-    pkgs.sxhkd # Super-key hotkey daemon (Omarchy binds; DWM keeps Alt/Mod1)
-    pkgs.xdotool # command menu fires DWM Alt-chords (togglegaps/togglebar)
-    pkgs.libnotify
-    pkgs.haskellPackages.greenclip # clipboard history (browsed via rofi)
-    pkgs.papirus-icon-theme # icon theme for rofi drun
-    pkgs.omarchy-menu # command palette + power menu (pkgs/omarchy-menu.nix)
-    pkgs.omarchy-keys # keybinding cheatsheet (pkgs/omarchy-keys.nix)
-    (pkgs.polybar.override { pulseSupport = true; }) # Omarchy single top bar
-
-    # Wayland/Hyprland tools (Linux only)
-    pkgs.waybar
-    pkgs.wl-clipboard # Essential for Wayland clipboard
-    pkgs.maim # Screenshot tool (X11, Linux-only)
-    pkgs.xclip # Essential for X11 clipboard compatibility
-    pkgs.awww
-    pkgs.wofi
-    pkgs.cliphist # Clipboard history manager
-    pkgs.grim
-    pkgs.slurp
-    pkgs.swaylock
-    pkgs.swayidle
-    pkgs.swaynotificationcenter
   ]
   # neorex: Rex-native Neovim frontend. Run `neorex [file...]` in a Rex pane:
   # one background nvim (the one on PATH) whose windows are real Rex panes.

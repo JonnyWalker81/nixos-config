@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, headless, ... }:
 
 {
   # Make nvim set the terminal title to "<file> - nvim (<cwd>)" so Rex tabs
@@ -13,6 +13,8 @@
     enable = true;
     package = if pkgs.stdenv.hostPlatform.isDarwin then
       pkgs.emacs-unstable # Emacs 31.x with Cocoa GUI and native-comp support
+    else if headless then
+      pkgs.emacs-nox
     else
       pkgs.emacs;
     extraPackages = (epkgs: [ epkgs.vterm epkgs.jinx ]);

@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, headless, ... }:
 
 {
   programs.home-manager.enable = true;
@@ -43,8 +43,9 @@
 
   # Daily Jira + PR digest -> org-roam nodes in ~/org/roam/digests (Linux only).
   # Runs inside the Emacs daemon on purpose: jiralib is already authenticated
-  # there via config-org-jira.el, so this needs no separate credential.
-  systemd.user.services.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
+  # there via config-org-jira.el, so this needs no separate credential. Skipped on
+  # headless machines, which have neither that daemon nor ~/org.
+  systemd.user.services.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin && !headless) {
     Unit = {
       Description = "Generate daily org digest node";
       After = [ "emacs.service" ];
@@ -56,7 +57,7 @@
     };
   };
 
-  systemd.user.timers.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin) {
+  systemd.user.timers.org-digest = lib.mkIf (!pkgs.stdenv.hostPlatform.isDarwin && !headless) {
     Unit = { Description = "Daily org digest"; };
     # Persistent: a run missed while the laptop slept fires on wake rather than
     # silently leaving a hole in the backlink history.
