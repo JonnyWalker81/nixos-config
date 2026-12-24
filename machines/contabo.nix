@@ -35,5 +35,17 @@
     default-network-opts.bridge."com.docker.network.bridge.host_binding_ipv4" = "127.0.0.1";
   };
 
+  # A compose file that publishes on 0.0.0.0 overrides the localhost default
+  # above, and Docker's own rules bypass the NixOS firewall. Docker consults
+  # DOCKER-USER first, so drop new connections that arrive from the internet.
+  networking.firewall.extraCommands = ''
+    iptables -N DOCKER-USER 2>/dev/null || true
+    iptables -C DOCKER-USER -i ens18 -m conntrack --ctstate NEW -j DROP 2>/dev/null ||
+      iptables -I DOCKER-USER -i ens18 -m conntrack --ctstate NEW -j DROP
+  '';
+  networking.firewall.extraStopCommands = ''
+    iptables -D DOCKER-USER -i ens18 -m conntrack --ctstate NEW -j DROP 2>/dev/null || true
+  '';
+
   system.stateVersion = "26.11";
 }
