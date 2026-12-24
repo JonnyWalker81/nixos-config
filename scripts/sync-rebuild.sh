@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild this mac, commit+push any nixos-config changes, then pull + rebuild
-# on cipher via its Rex server (no ssh).
+# on cipher and the contabo VPS, at the same time, via their Rex servers (no
+# ssh).
 #
 # Usage:
 #   sync-rebuild.sh [commit message]
@@ -11,12 +12,13 @@
 # with a message.
 #
 # Order matters: we rebuild locally first so a broken config fails here before
-# touching the remote or cipher.
+# touching the remote, cipher or the VPS.
 #
-# Remote execution uses `rex -S cipher run --wait`, so the pull + rebuild runs
-# in a new Rex block on cipher (visible in the Rex app) and this script blocks
-# on its exit status. Needs REX_SYNC_SESSION, or an existing session on the
-# cipher server to reuse — the first run creates one named "sync-rebuild".
+# Remote execution uses `rex -S SERVER run --wait`, so each pull + rebuild runs
+# in a new Rex block on that machine (visible in the Rex app) and this script
+# blocks on its exit status. The blocks go in a session named "sync-rebuild",
+# created on the first run. If one machine fails, the other still finishes, and
+# the script then exits with an error.
 
 set -euo pipefail
 
@@ -25,6 +27,9 @@ MAC_FLAKE="${REPO}#macbook-phantom"
 CIPHER_SERVER="${CIPHER_SERVER:-cipher}"
 CIPHER_REPO="${CIPHER_REPO:-/home/cipher/nixos-config}"
 CIPHER_FLAKE_ATTR="${CIPHER_FLAKE_ATTR:-vm-aarch64-prl}"
+VPS_SERVER="${VPS_SERVER:-contabo}"
+VPS_REPO="${VPS_REPO:-/home/memento/nixos-config}"
+VPS_FLAKE_ATTR="${VPS_FLAKE_ATTR:-contabo}"
 REX_SESSION_LABEL="${REX_SESSION_LABEL:-sync-rebuild}"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -56,43 +61,63 @@ else
   log "Nothing to push"
 fi
 
-# ---------- 3. Pull + rebuild on cipher via Rex ----------
-log "Locating rex session on $CIPHER_SERVER (label: $REX_SESSION_LABEL)"
-SESSION_ID="$(rex -S "$CIPHER_SERVER" ls --json \
-  | jq -r --arg l "$REX_SESSION_LABEL" '.sessions[] | select(.label == $l) | .session_id' \
-  | head -n1)"
+# ---------- 3. Pull + rebuild on cipher and the VPS via Rex ----------
+# rebuild_remote SERVER REPO FLAKE_ATTR
+# Runs in a subshell (see below), so `die` ends only this machine's rebuild.
+rebuild_remote() {
+  local server="$1" repo="$2" attr="$3"
+  local session_id remote_cmd block_id
 
-if [[ -z "$SESSION_ID" ]]; then
-  log "Creating rex session '$REX_SESSION_LABEL' on $CIPHER_SERVER"
-  SESSION_ID="$(rex -S "$CIPHER_SERVER" new "$REX_SESSION_LABEL")"
-fi
-log "Using session $SESSION_ID"
+  session_id="$(rex -S "$server" ls --json \
+    | jq -r --arg l "$REX_SESSION_LABEL" '.sessions[] | select(.label == $l) | .session_id' \
+    | head -n1)"
+  if [[ -z "$session_id" ]]; then
+    log "$server: creating rex session '$REX_SESSION_LABEL'"
+    session_id="$(rex -S "$server" new "$REX_SESSION_LABEL")"
+  fi
 
-# Local edits on cipher block the pull, so they are stashed first (never
-# dropped): the pushed commit is the source of truth for this sync.
-REMOTE_CMD="set -euo pipefail
-cd '$CIPHER_REPO'
+  # Local edits on the machine block the pull, so they are stashed first (never
+  # dropped): the pushed commit is the source of truth for this sync.
+  remote_cmd="set -euo pipefail
+cd '$repo'
 if [[ -n \"\$(git status --porcelain)\" ]]; then
-  echo '==> stashing local changes on cipher (restore with: git stash pop)'
+  echo '==> stashing local changes on $server (restore with: git stash pop)'
   git status --short
   git stash push -u -m \"sync-rebuild \$(date +%Y-%m-%dT%H:%M:%S)\"
 fi
 echo '==> git pull'
 git pull --ff-only
-echo '==> nixos-rebuild switch --flake .#${CIPHER_FLAKE_ATTR}'
-sudo nixos-rebuild switch --flake '.#${CIPHER_FLAKE_ATTR}'"
+echo '==> nixos-rebuild switch --flake .#${attr}'
+sudo nixos-rebuild switch --flake '.#${attr}'"
 
-log "Running rebuild on $CIPHER_SERVER (watch block in Rex app)"
-RUN_OUT="$(mktemp)"
-trap 'rm -f "$RUN_OUT"' EXIT
-if ! rex -S "$CIPHER_SERVER" run -s "$SESSION_ID" --wait -- \
-  bash -lc "$REMOTE_CMD" | tee "$RUN_OUT"; then
-  BLOCK_ID="$(grep -o 'block:[0-9a-f-]*' "$RUN_OUT" | head -n1 || true)"
-  if [[ -n "$BLOCK_ID" ]]; then
-    printf '\033[1;31m--- last output from %s on %s ---\033[0m\n' "$BLOCK_ID" "$CIPHER_SERVER" >&2
-    rex -S "$CIPHER_SERVER" capture -b "$BLOCK_ID" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 40 >&2 || true
+  log "$server: pulling and rebuilding in $session_id (watch block in Rex app)"
+  RUN_OUT="$(mktemp)"
+  trap 'rm -f "$RUN_OUT"' EXIT
+  if ! rex -S "$server" run -s "$session_id" --wait -- \
+    bash -lc "$remote_cmd" >"$RUN_OUT"; then
+    block_id="$(grep -o 'block:[0-9a-f-]*' "$RUN_OUT" | head -n1 || true)"
+    if [[ -n "$block_id" ]]; then
+      printf '\033[1;31m--- last output from %s on %s ---\033[0m\n' "$block_id" "$server" >&2
+      rex -S "$server" capture -b "$block_id" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 40 >&2 || true
+    fi
+    die "rebuild on $server failed"
   fi
-  die "rebuild on $CIPHER_SERVER failed"
+  log "$server: rebuilt"
+}
+
+# Background jobs ignore Ctrl+C, so pass it on to them.
+trap 'trap - INT; kill 0' INT
+
+rebuild_remote "$CIPHER_SERVER" "$CIPHER_REPO" "$CIPHER_FLAKE_ATTR" &
+CIPHER_PID=$!
+rebuild_remote "$VPS_SERVER" "$VPS_REPO" "$VPS_FLAKE_ATTR" &
+VPS_PID=$!
+
+FAILED=()
+wait "$CIPHER_PID" || FAILED+=("$CIPHER_SERVER")
+wait "$VPS_PID" || FAILED+=("$VPS_SERVER")
+if (( ${#FAILED[@]} )); then
+  die "not rebuilt: ${FAILED[*]}"
 fi
 
 log "Done."
