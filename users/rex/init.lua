@@ -153,7 +153,7 @@ local PEERS = {
   {
     name = "mac",
     host_id = "43955bc3-ce91-4c29-9b19-2a9486ad671a",
-    endpoints = { "https://jonathans-macbook-pro-101-rex.jackal-gamut.ts.net" },
+    endpoints = { "https://phantom.jackal-gamut.ts.net" },
   },
   {
     -- From Mac, cipher is reached only through Rex.app's forwarded SSH
