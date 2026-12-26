@@ -55,6 +55,8 @@ in {
     # Darwin rebuild shortcuts
     dm = "sudo darwin-rebuild switch --flake ~/nixos-config#macbook-phantom";
     dh = "home-manager switch --flake ~/nixos-config#macbook-phantom";
+    # Rebuild this Mac, commit and push, then rebuild cipher and contabo.
+    sr = "~/nixos-config/scripts/sync-rebuild.sh 'updated config'";
 
     # macOS-specific aliases
     brewup = "brew update && brew upgrade";
