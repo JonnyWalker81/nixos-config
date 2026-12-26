@@ -7,21 +7,35 @@
 # account, with each app password in the macOS Keychain.
 { pkgs, ... }:
 let
+  # Pictures in HTML mail. The first patch lets aerc draw ones taller than a few
+  # pixels. The second keeps the preview off the network on macOS, where aerc's
+  # own block doesn't work: otherwise selecting a message would load its
+  # tracking images.
+  aerc = pkgs.aerc.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../../pkgs/patches/aerc-image-size.patch
+      ../../pkgs/patches/aerc-html-no-network-macos.patch
+    ];
+  });
+
   # aerc's own defaults plus the changes below. --replace-fail makes the build
   # stop if an aerc update changes a line this depends on.
   conf = pkgs.runCommand "aerc-config" { } ''
     mkdir $out
 
     # A preview pane is always open, and marks a message read once selected.
-    substitute ${pkgs.aerc}/share/aerc/aerc.conf $out/aerc.conf \
+    substitute ${aerc}/share/aerc/aerc.conf $out/aerc.conf \
       --replace-fail '#threading-enabled=false' 'threading-enabled=true' \
       --replace-fail '#message-list-split=' 'message-list-split=v 60' \
       --replace-fail '#auto-mark-read-split=false' 'auto-mark-read-split=true' \
-      --replace-fail '#auto-mark-read-split-delay=3s' 'auto-mark-read-split-delay=0s'
+      --replace-fail '#auto-mark-read-split-delay=3s' 'auto-mark-read-split-delay=0s' \
+      --replace-fail '#alternatives=text/plain,text/html' 'alternatives=text/html,text/plain' \
+      --replace-fail '#html-inline-images=false' 'html-inline-images=true' \
+      --replace-fail 'text/html=! html' 'text/html=! PATH=${pkgs.libsixel}/bin:$PATH html -sixel'
 
     # Gmail only archives a message that is deleted over IMAP; moving it to
     # Trash is what deletes it. In Trash and Spam, d deletes for good.
-    substitute ${pkgs.aerc}/share/aerc/binds.conf $out/binds.conf \
+    substitute ${aerc}/share/aerc/binds.conf $out/binds.conf \
       --replace-fail "d = :choose -o y 'Really delete this message' delete-message<Enter>" 'd = :move Trash<Enter>' \
       --replace-fail 'D = :delete<Enter>' 'D = :move Trash<Enter>' \
       --replace-fail "q = :prompt 'Quit?' quit<Enter>" 'q = :quit<Enter>'
@@ -37,7 +51,7 @@ let
   '';
 in
 {
-  home.packages = [ pkgs.aerc ];
+  home.packages = [ aerc ];
 
   xdg.configFile."aerc/aerc.conf".source = "${conf}/aerc.conf";
   xdg.configFile."aerc/binds.conf".source = "${conf}/binds.conf";

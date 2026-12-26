@@ -1,0 +1,15 @@
+--- a/filters/html
++++ b/filters/html
+@@ -32,7 +32,11 @@
+ 	# attempt network isolation to prevent any phoning home by rendered emails
+ 	set -- "$@" -o no_cache=true -o use_cookie=false
+ 
+-	if command -v unshare >/dev/null 2>&1; then
++	if [ -x /usr/bin/sandbox-exec ]; then
++		# macOS: socksify does not stop w3m from connecting
++		set -- /usr/bin/sandbox-exec -p \
++			'(version 1)(allow default)(deny network*)' "$@"
++	elif command -v unshare >/dev/null 2>&1; then
+ 		# run the command in a separate network namespace
+ 		set -- unshare --map-root-user --net "$@"
+ 	elif command -v socksify >/dev/null 2>&1; then

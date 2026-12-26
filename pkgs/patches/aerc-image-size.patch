@@ -1,0 +1,18 @@
+--- a/app/terminal.go
++++ b/app/terminal.go
+@@ -111,7 +111,14 @@
+ 		}
+ 	}
+ 	w, h := ctx.Window().Size()
+-	term.vterm.Update(vaxis.Resize{Cols: w, Rows: h})
++	size := vaxis.Resize{Cols: w, Rows: h}
++	// Without the size in pixels, the terminal counts an image as one row
++	// per pixel and doesn't draw it because it doesn't fit.
++	if screen := ui.Vaxis().Size(); screen.Cols > 0 && screen.Rows > 0 {
++		size.XPixel = w * screen.XPixel / screen.Cols
++		size.YPixel = h * screen.YPixel / screen.Rows
++	}
++	term.vterm.Update(size)
+ 	term.vterm.Draw(ctx.Window())
+ }
+ 
