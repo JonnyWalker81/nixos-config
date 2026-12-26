@@ -503,7 +503,7 @@ rex.bind("alt+shift+f", "komodo_forward")
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.
 
 for i = 1, 9 do
-  if i ~= 5 then -- alt+5 opens aerc, see "Mail" below
+  if i ~= 4 and i ~= 5 then -- Slack and aerc, see "Slack and mail" below
     rex.bind("alt+" .. i,     "session_goto",   { index = i })
   end
   rex.bind("alt+shift+" .. i, "tab_to_session", { index = i })
@@ -734,84 +734,107 @@ rex.action{
 rex.bind("alt+g", "find_tab")
 
 -- =========================================================================
--- Mail: aerc on the Mac, from anywhere
+-- Slack and mail: slack-rex and aerc on the Mac, from anywhere
 -- =========================================================================
--- Goes to the tab aerc is running in. If it isn't running, starts it in the
--- "aerc" session, creating that session when needed. (Quitting aerc closes its
--- tab but leaves the session.)
-local MAIL_HOST = PEERS[1] -- mac: the only machine with aerc and its accounts
+-- Goes to the tab the app is running in. If it isn't running, starts it in the
+-- session named after it, creating that session when needed. (Quitting an app
+-- closes its tab but leaves the session.)
+local APP_HOST = PEERS[1] -- mac: the only machine with these apps and accounts
+local APPS = {
+  slack = {
+    label = "Slack", command = "exec slack-rex tui", program = "^slack%-rex",
+    tiled = true, -- slack-rex's own pop-up overlay is also labelled Slack
+  },
+  aerc = { label = "aerc", command = "exec aerc", program = "^%.?aerc" },
+}
 
--- The tab running aerc, preferring the "aerc" session, and that session's id.
-local function find_aerc(call)
+local function runs_app(call, app, session_id, block)
+  -- The label marks panes started below, whose program Rex can report as the
+  -- `login` that wraps it.
+  if block.label == app.label then return true end
+  if block.flavor ~= "com.superlogical.terminal.shell" then return false end
+  local t = call("block.method", { session_id = session_id, block_id = block.block_id, method = "title" })
+  return ((t and t.owner and t.owner.name) or ""):match(app.program) ~= nil
+end
+
+-- The tab running the app, preferring the app's own session, and that
+-- session's id.
+local function find_app(call, app)
   local list, err = call("session.list")
-  if not list then error("aerc: " .. tostring(err), 0) end
-  local tab, aerc_session
+  if not list then error(app.label .. ": " .. tostring(err), 0) end
+  local tab, app_session
   for _, s in ipairs(list.sessions or {}) do
-    local own = (s.label or ""):lower() == "aerc"
-    if own then aerc_session = aerc_session or s.session_id end
+    local own = (s.label or ""):lower() == app.label:lower()
+    if own then app_session = app_session or s.session_id end
     local view = call("session.view", { session_id = s.session_id })
     for _, w in ipairs(view and view.windows or {}) do
       for _, layer in ipairs(w.layers or {}) do
-        for _, b in ipairs(layer.blocks or {}) do
-          -- The label marks panes started below, whose program Rex can report
-          -- as the `login` that wraps it.
-          local running = b.label == "aerc"
-          if not running and b.flavor == "com.superlogical.terminal.shell" then
-            local t = call("block.method", { session_id = s.session_id, block_id = b.block_id, method = "title" })
-            running = ((t and t.owner and t.owner.name) or ""):match("^%.?aerc") ~= nil
-          end
-          if running and (own or not tab) then
-            tab = { session_id = s.session_id, window_id = w.window_id }
-            if own then return tab, aerc_session end
+        if layer.kind == "tiled" or not app.tiled then
+          for _, b in ipairs(layer.blocks or {}) do
+            if (own or not tab) and runs_app(call, app, s.session_id, b) then
+              tab = { session_id = s.session_id, window_id = w.window_id }
+              if own then return tab, app_session end
+            end
           end
         end
       end
     end
   end
-  return tab, aerc_session
+  return tab, app_session
 end
 
-local function start_aerc(call, session_id)
+local function start_app(call, app, session_id)
   local layout = rex.layout.block{
     flavor = "com.superlogical.terminal.shell",
-    label = "aerc",
+    label = app.label,
     -- A login shell, for PATH, EDITOR and XDG_CONFIG_HOME.
-    options = { command = { "/bin/zsh", "-lc", "exec aerc" }, shell = "none" },
+    options = { command = { "/bin/zsh", "-lc", app.command }, shell = "none" },
   }
   local res, err
   if session_id then
-    res, err = call("session.new_window", { session_id = session_id, window_label = "aerc", layout = layout })
+    res, err = call("session.new_window", { session_id = session_id, window_label = app.label, layout = layout })
   else
     res, err = call("session.create", {
-      label = "aerc", initial_windows = { { window_label = "aerc", layout = layout } },
+      label = app.label, initial_windows = { { window_label = app.label, layout = layout } },
     })
     session_id = res and res.session_id
   end
-  if not res then error("aerc: " .. tostring(err), 0) end
+  if not res then error(app.label .. ": " .. tostring(err), 0) end
   return { session_id = session_id, window_id = res.window_id }
 end
+
+local function go_to_app(ctx, app)
+  local remote
+  if self_host_id() ~= APP_HOST.host_id then
+    for _, host in ipairs(rex.servers()) do
+      local call = rex.server(host).call
+      local st = call("server.status")
+      if st and st.host_id == APP_HOST.host_id then remote = call; break end
+    end
+    if not remote then error(app.label .. ": this app isn't connected to " .. APP_HOST.name, 0) end
+  end
+  local call = remote or rex.call
+  local tab, session_id = find_app(call, app)
+  go_to_tab(ctx, remote, APP_HOST.name, tab or start_app(call, app, session_id))
+end
+
+rex.action{
+  name = "slack_go",
+  title = "Slack: Go to Slack",
+  category = "Slack",
+  keywords = "chat messages",
+  run = function(ctx, args) go_to_app(ctx, APPS.slack) end,
+}
 
 rex.action{
   name = "aerc_open",
   title = "Mail: Go to aerc",
   category = "Mail",
   keywords = "email gmail inbox",
-  run = function(ctx, args)
-    local remote
-    if self_host_id() ~= MAIL_HOST.host_id then
-      for _, host in ipairs(rex.servers()) do
-        local call = rex.server(host).call
-        local st = call("server.status")
-        if st and st.host_id == MAIL_HOST.host_id then remote = call; break end
-      end
-      if not remote then error("aerc: this app isn't connected to " .. MAIL_HOST.name, 0) end
-    end
-    local call = remote or rex.call
-    local tab, session_id = find_aerc(call)
-    go_to_tab(ctx, remote, MAIL_HOST.name, tab or start_aerc(call, session_id))
-  end,
+  run = function(ctx, args) go_to_app(ctx, APPS.aerc) end,
 }
 
+rex.bind("alt+4", "slack_go")
 rex.bind("alt+5", "aerc_open")
 
 -- =========================================================================
