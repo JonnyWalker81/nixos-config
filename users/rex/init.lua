@@ -742,10 +742,14 @@ rex.bind("alt+g", "find_tab")
 local APP_HOST = PEERS[1] -- mac: the only machine with these apps and accounts
 local APPS = {
   slack = {
-    label = "Slack", command = "exec slack-rex tui", program = "^slack%-rex",
+    action = "slack_go", label = "Slack",
+    command = "exec slack-rex tui", program = "^slack%-rex",
     tiled = true, -- slack-rex's own pop-up overlay is also labelled Slack
   },
-  aerc = { label = "aerc", command = "exec aerc", program = "^%.?aerc" },
+  aerc = {
+    action = "aerc_open", label = "aerc",
+    command = "exec aerc", program = "^%.?aerc",
+  },
 }
 
 local function runs_app(call, app, session_id, block)
@@ -804,8 +808,21 @@ local function start_app(call, app, session_id)
 end
 
 local function go_to_app(ctx, app)
+  -- The Mac app runs this from the Mac's config even while a session on another
+  -- machine is focused, but rex.call then goes to that machine. Run the action
+  -- again from the Mac's own rex, for the same app, so its calls stay here.
+  if ctx.server then
+    local r, err = rex.exec(
+      { rex_bin(), "--autostart=false", "-C", ctx.client_id, "do", app.action },
+      { timeout = 15, env = exec_env() })
+    if not r or not r.ok then error(app.label .. ": " .. tostring(err or r.stderr), 0) end
+    return
+  end
+
+  -- Rex for iOS runs it from the config of the machine that has the session.
   local remote
-  if self_host_id() ~= APP_HOST.host_id then
+  local here = rex.call("server.status")
+  if not here or here.host_id ~= APP_HOST.host_id then
     for _, host in ipairs(rex.servers()) do
       local call = rex.server(host).call
       local st = call("server.status")
