@@ -12,15 +12,23 @@ let
   conf = pkgs.runCommand "aerc-config" { } ''
     mkdir $out
 
+    # A preview pane is always open, and marks a message read once selected.
     substitute ${pkgs.aerc}/share/aerc/aerc.conf $out/aerc.conf \
-      --replace-fail '#threading-enabled=false' 'threading-enabled=true'
+      --replace-fail '#threading-enabled=false' 'threading-enabled=true' \
+      --replace-fail '#message-list-split=' 'message-list-split=v 60' \
+      --replace-fail '#auto-mark-read-split=false' 'auto-mark-read-split=true' \
+      --replace-fail '#auto-mark-read-split-delay=3s' 'auto-mark-read-split-delay=0s'
 
     # Gmail only archives a message that is deleted over IMAP; moving it to
     # Trash is what deletes it. In Trash and Spam, d deletes for good.
     substitute ${pkgs.aerc}/share/aerc/binds.conf $out/binds.conf \
       --replace-fail "d = :choose -o y 'Really delete this message' delete-message<Enter>" 'd = :move Trash<Enter>' \
-      --replace-fail 'D = :delete<Enter>' 'D = :move Trash<Enter>'
+      --replace-fail 'D = :delete<Enter>' 'D = :move Trash<Enter>' \
+      --replace-fail "q = :prompt 'Quit?' quit<Enter>" 'q = :quit<Enter>'
     cat >> $out/binds.conf <<'BINDS'
+
+    [messages]
+    u = :unread<Enter>:next<Enter>
 
     [messages:folder=^(Trash|Spam)$]
     d = :choose -o y 'Permanently delete this message' delete-message<Enter>
