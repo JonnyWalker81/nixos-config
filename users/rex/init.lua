@@ -503,8 +503,9 @@ rex.bind("alt+shift+f", "komodo_forward")
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.
 
 for i = 1, 9 do
-  -- 1 is contabo, 4 Slack and 5 aerc: see "Go to a host" and "Slack and mail".
-  if i ~= 1 and i ~= 4 and i ~= 5 then
+  -- 1 is the Mac, 2 contabo, 4 Slack and 5 aerc: see "Go to a host" and
+  -- "Slack and mail".
+  if i ~= 1 and i ~= 2 and i ~= 4 and i ~= 5 then
     rex.bind("alt+" .. i,     "session_goto",   { index = i })
   end
   rex.bind("alt+shift+" .. i, "tab_to_session", { index = i })
@@ -740,7 +741,9 @@ rex.bind("alt+g", "find_tab")
 -- Runs on this machine, connected to the host: picks the session and asks the
 -- app, by its label, to show it. One connection keeps the key quick.
 local GO_TO_HOST = [[
-local label, skip = rex.args.label, rex.args.skip
+local label = rex.args.label
+local skip = {}
+for name in (rex.args.skip or ""):gmatch("[^,]+") do skip[name] = true end
 local app, at
 for _, c in ipairs(rex.call("client.list").clients or {}) do
   local info = c.info or {}
@@ -752,7 +755,7 @@ end
 if not app then error("this app isn't connected to it", 0) end
 local id
 for _, s in ipairs(rex.call("session.list").sessions or {}) do
-  if s.label ~= skip then id = s.session_id; break end
+  if not skip[s.label] then id = s.session_id; break end
 end
 if not id then
   local made, err = rex.call("session.create", { label = "main", initial_windows = {
@@ -768,7 +771,9 @@ if err ~= nil then error(tostring(err), 0) end
 return { session_id = id }
 ]]
 
-local function go_to_host(ctx, host)
+-- host nil is this machine. skip: labels of sessions to pass over, comma-separated.
+local function go_to_host(ctx, host, skip)
+  local name = host or "this Mac"
   local opts = { timeout = 10, env = exec_env() }
   -- The CLI, not rex.call: that goes to the focused session's machine.
   local r = rex.exec({ rex_bin(), "--autostart=false", "client", "ls", "--json" }, opts)
@@ -777,24 +782,37 @@ local function go_to_host(ctx, host)
   for _, c in ipairs(list.clients or {}) do
     if c.client_id == ctx.client_id then label = c.info and c.info.label end
   end
-  if not label then error(host .. ": can't tell which app asked", 0) end
+  if not label then error(name .. ": can't tell which app asked", 0) end
 
-  -- sync-rebuild is the session scripts/sync-rebuild.sh runs in.
+  local argv = { rex_bin(), "--autostart=false" }
+  if host then table.insert(argv, "-S"); table.insert(argv, host) end
+  for _, a in ipairs({ "do", "-e", GO_TO_HOST, "label=" .. label, "skip=" .. skip }) do
+    table.insert(argv, a)
+  end
   local err
-  r, err = rex.exec({ rex_bin(), "-S", host, "do", "-e", GO_TO_HOST,
-    "label=" .. label, "skip=sync-rebuild" }, opts)
-  if not r or not r.ok then error(host .. ": " .. tostring(err or r.stderr), 0) end
+  r, err = rex.exec(argv, opts)
+  if not r or not r.ok then error(name .. ": " .. tostring(err or r.stderr), 0) end
 end
+
+rex.action{
+  name = "mac_go",
+  title = "Go to this Mac",
+  category = "Host",
+  keywords = "local phantom host",
+  -- Slack and aerc have their own keys.
+  run = function(ctx, args) go_to_host(ctx, nil, "Slack,aerc") end,
+}
 
 rex.action{
   name = "contabo_go",
   title = "Go to contabo",
   category = "Host",
   keywords = "vps server remote",
-  run = function(ctx, args) go_to_host(ctx, "contabo") end,
+  run = function(ctx, args) go_to_host(ctx, "contabo", "sync-rebuild") end, -- scripts/sync-rebuild.sh's session
 }
 
-rex.bind("alt+1", "contabo_go")
+rex.bind("alt+1", "mac_go")
+rex.bind("alt+2", "contabo_go")
 
 -- =========================================================================
 -- Slack and mail: slack-rex and aerc on the Mac, from anywhere
