@@ -117,6 +117,25 @@ in {
       "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   };
 
+  # Rex keeps its old keys until it is told to read a new config, so do that when
+  # a rebuild changes the file. The CLI reload is the one that counts and prints
+  # any errors; the app's own Reload Config action then shows its message in the
+  # window. Skipped when Rex isn't running; never fails the rebuild.
+  home.file.".config/rex/init.lua".onChange = lib.mkIf isDarwin ''
+    rexCli() { "$HOME/.local/bin/rex" --autostart=false --timeout 5s "$@"; }
+    if rexCli server status >/dev/null 2>&1; then
+      if rexCli config reload; then
+        echo "Rex config reloaded"
+      else
+        echo "Rex config NOT reloaded, the old keys stay active: run rex config check"
+      fi
+      for rexApp in $(rexCli client ls --json 2>/dev/null \
+        | ${pkgs.jq}/bin/jq -r '.clients[] | select(.info.kind? == "app") | .client_id'); do
+        rexCli -C "$rexApp" do client.config.reload >/dev/null 2>&1 || true
+      done
+    fi
+  '';
+
   # Spaceman window manager config; the app is a Homebrew cask in darwin.nix.
   # Spaceman reloads it on change. Edits made in Spaceman's Settings replace
   # this symlink and are moved aside (*.hm-backup) on the next rebuild, so
