@@ -503,7 +503,9 @@ rex.bind("alt+shift+f", "komodo_forward")
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.
 
 for i = 1, 9 do
-  rex.bind("alt+" .. i,       "session_goto",   { index = i })
+  if i ~= 5 then -- alt+5 opens aerc, see "Mail" below
+    rex.bind("alt+" .. i,     "session_goto",   { index = i })
+  end
   rex.bind("alt+shift+" .. i, "tab_to_session", { index = i })
 end
 
@@ -664,6 +666,22 @@ local function app_client_on(call, label)
   end
 end
 
+-- Show a tab in the app that ran the action. `call` reaches the server that
+-- has the tab, or is nil when that is this server.
+local function go_to_tab(ctx, call, host, target)
+  if not call then
+    rex.client.queue("session.select", target)
+    return
+  end
+  -- Another machine's session: ask the app through that machine's server.
+  local me = rex.call("client.inspect", { client_id = ctx.client_id })
+  local label = me and me.client and me.client.info and me.client.info.label
+  local app = app_client_on(call, label)
+  if not app then error("this app isn't connected to " .. host, 0) end
+  local _, err = call("client.perform", { client_id = app, action = "session.select", args = target })
+  if err ~= nil then error(tostring(err), 0) end
+end
+
 rex.action{
   name = "find_tab",
   title = "Find Tab…",
@@ -709,22 +727,92 @@ rex.action{
       return
     end
     local tab = by_id[id]
-    local target = { session_id = tab.session_id, window_id = id }
-    if not tab.call then
-      rex.client.queue("session.select", target)
-      return
-    end
-    -- Another machine's session: ask the app through that machine's server.
-    local me = rex.call("client.inspect", { client_id = ctx.client_id })
-    local label = me and me.client and me.client.info and me.client.info.label
-    local app = app_client_on(tab.call, label)
-    if not app then error("find_tab: this app isn't connected to " .. tab.host, 0) end
-    local _, err = tab.call("client.perform", { client_id = app, action = "session.select", args = target })
-    if err ~= nil then error("find_tab: " .. tostring(err), 0) end
+    go_to_tab(ctx, tab.call, tab.host, { session_id = tab.session_id, window_id = id })
   end,
 }
 
 rex.bind("alt+g", "find_tab")
+
+-- =========================================================================
+-- Mail: aerc on the Mac, from anywhere
+-- =========================================================================
+-- Goes to the tab aerc is running in. If it isn't running, starts it in the
+-- "aerc" session, creating that session when needed. (Quitting aerc closes its
+-- tab but leaves the session.)
+local MAIL_HOST = PEERS[1] -- mac: the only machine with aerc and its accounts
+
+-- The tab running aerc, preferring the "aerc" session, and that session's id.
+local function find_aerc(call)
+  local list, err = call("session.list")
+  if not list then error("aerc: " .. tostring(err), 0) end
+  local tab, aerc_session
+  for _, s in ipairs(list.sessions or {}) do
+    local own = (s.label or ""):lower() == "aerc"
+    if own then aerc_session = aerc_session or s.session_id end
+    local view = call("session.view", { session_id = s.session_id })
+    for _, w in ipairs(view and view.windows or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        for _, b in ipairs(layer.blocks or {}) do
+          -- The label marks panes started below, whose program Rex can report
+          -- as the `login` that wraps it.
+          local running = b.label == "aerc"
+          if not running and b.flavor == "com.superlogical.terminal.shell" then
+            local t = call("block.method", { session_id = s.session_id, block_id = b.block_id, method = "title" })
+            running = ((t and t.owner and t.owner.name) or ""):match("^%.?aerc") ~= nil
+          end
+          if running and (own or not tab) then
+            tab = { session_id = s.session_id, window_id = w.window_id }
+            if own then return tab, aerc_session end
+          end
+        end
+      end
+    end
+  end
+  return tab, aerc_session
+end
+
+local function start_aerc(call, session_id)
+  local layout = rex.layout.block{
+    flavor = "com.superlogical.terminal.shell",
+    label = "aerc",
+    -- A login shell, for PATH, EDITOR and XDG_CONFIG_HOME.
+    options = { command = { "/bin/zsh", "-lc", "exec aerc" }, shell = "none" },
+  }
+  local res, err
+  if session_id then
+    res, err = call("session.new_window", { session_id = session_id, window_label = "aerc", layout = layout })
+  else
+    res, err = call("session.create", {
+      label = "aerc", initial_windows = { { window_label = "aerc", layout = layout } },
+    })
+    session_id = res and res.session_id
+  end
+  if not res then error("aerc: " .. tostring(err), 0) end
+  return { session_id = session_id, window_id = res.window_id }
+end
+
+rex.action{
+  name = "aerc_open",
+  title = "Mail: Go to aerc",
+  category = "Mail",
+  keywords = "email gmail inbox",
+  run = function(ctx, args)
+    local remote
+    if self_host_id() ~= MAIL_HOST.host_id then
+      for _, host in ipairs(rex.servers()) do
+        local call = rex.server(host).call
+        local st = call("server.status")
+        if st and st.host_id == MAIL_HOST.host_id then remote = call; break end
+      end
+      if not remote then error("aerc: this app isn't connected to " .. MAIL_HOST.name, 0) end
+    end
+    local call = remote or rex.call
+    local tab, session_id = find_aerc(call)
+    go_to_tab(ctx, remote, MAIL_HOST.name, tab or start_aerc(call, session_id))
+  end,
+}
+
+rex.bind("alt+5", "aerc_open")
 
 -- =========================================================================
 -- Web browser: Carbonyl in a split pane
