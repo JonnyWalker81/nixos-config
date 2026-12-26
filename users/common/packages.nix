@@ -24,6 +24,7 @@
     pkgs.bind
     pkgs.pandoc
     pkgs.terraform-ls
+    pkgs.orbit-tui # Browse AWS resources (command: orbit)
     pkgs.tree-sitter
     pkgs.file
     pkgs.nil

@@ -82,7 +82,6 @@ in {
     # macOS-specific development tools
     rectangle # Window management
     nixvim # Neovim built from the cipher-nixvim flake input
-    orbit-tui # Browse AWS resources (command: orbit)
 
     # Native macOS alternatives to Linux tools
     # (common.nix handles the platform-agnostic tools)
