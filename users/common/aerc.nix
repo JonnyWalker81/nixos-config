@@ -1,0 +1,47 @@
+# aerc, a terminal mail client with vim keys, set up for Gmail. Imported by
+# phantom.
+#
+# Accounts are NOT managed here: this repo is public, and aerc refuses to
+# start if accounts.conf is readable by others, which a Nix store file always
+# is. They live in ~/.config/aerc/accounts.conf (mode 600), one block per
+# account, with each app password in the macOS Keychain.
+{ pkgs, ... }:
+let
+  # aerc's own defaults plus the changes below. --replace-fail makes the build
+  # stop if an aerc update changes a line this depends on.
+  conf = pkgs.runCommand "aerc-config" { } ''
+    mkdir $out
+
+    substitute ${pkgs.aerc}/share/aerc/aerc.conf $out/aerc.conf \
+      --replace-fail '#threading-enabled=false' 'threading-enabled=true'
+
+    # Gmail only archives a message that is deleted over IMAP; moving it to
+    # Trash is what deletes it. In Trash and Spam, d deletes for good.
+    substitute ${pkgs.aerc}/share/aerc/binds.conf $out/binds.conf \
+      --replace-fail "d = :choose -o y 'Really delete this message' delete-message<Enter>" 'd = :move Trash<Enter>' \
+      --replace-fail 'D = :delete<Enter>' 'D = :move Trash<Enter>'
+    cat >> $out/binds.conf <<'BINDS'
+
+    [messages:folder=^(Trash|Spam)$]
+    d = :choose -o y 'Permanently delete this message' delete-message<Enter>
+    D = :choose -o y 'Permanently delete this message' delete-message<Enter>
+    BINDS
+  '';
+in
+{
+  home.packages = [ pkgs.aerc ];
+
+  xdg.configFile."aerc/aerc.conf".source = "${conf}/aerc.conf";
+  xdg.configFile."aerc/binds.conf".source = "${conf}/binds.conf";
+
+  # Short names for Gmail's system folders (folder-map in accounts.conf).
+  xdg.configFile."aerc/gmail-folders".text = ''
+    All Mail = [Gmail]/All Mail
+    Drafts = [Gmail]/Drafts
+    Important = [Gmail]/Important
+    Sent = [Gmail]/Sent Mail
+    Spam = [Gmail]/Spam
+    Starred = [Gmail]/Starred
+    Trash = [Gmail]/Trash
+  '';
+}
