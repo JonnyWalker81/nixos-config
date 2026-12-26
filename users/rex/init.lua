@@ -847,3 +847,27 @@ local neorex_home = os.getenv("HOME")
 if neorex_home then
   pcall(dofile, neorex_home .. "/.local/state/neorex/rex.lua")
 end
+
+-- =========================================================================
+-- slack-rex (Slack in the terminal, https://github.com/kvkenyon/slack-rex)
+-- =========================================================================
+-- `slack-rex rex-install` writes ~/.config/rex/slack.lua, outside this repo.
+-- pcall keeps this a no-op on machines where slack-rex isn't installed.
+-- alt+cmd+l Slack session, +s inbox and reply, +m send, +k overlay, +o pop out.
+local slack_home = os.getenv("HOME")
+if slack_home then
+  local ok, slack = pcall(dofile, slack_home .. "/.config/rex/slack.lua")
+  if ok and type(slack) == "table" then
+    local slack_bin = slack_home .. "/.local/bin/slack-rex"
+    slack.setup({ bin = slack_bin })
+    -- Lets Rex reopen Slack panes after a restart.
+    rex.set("resume.trust.slack_rex", {
+      command = { slack_bin, "tui" },
+      flags = {
+        ["--team"]    = { "keep", values = 1 },
+        ["--channel"] = { "keep", values = 1 },
+        ["--thread"]  = { "keep", values = 1 },
+      },
+    })
+  end
+end
