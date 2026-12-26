@@ -503,7 +503,8 @@ rex.bind("alt+shift+f", "komodo_forward")
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.
 
 for i = 1, 9 do
-  if i ~= 4 and i ~= 5 then -- Slack and aerc, see "Slack and mail" below
+  -- 1 is contabo, 4 Slack and 5 aerc: see "Go to a host" and "Slack and mail".
+  if i ~= 1 and i ~= 4 and i ~= 5 then
     rex.bind("alt+" .. i,     "session_goto",   { index = i })
   end
   rex.bind("alt+shift+" .. i, "tab_to_session", { index = i })
@@ -732,6 +733,68 @@ rex.action{
 }
 
 rex.bind("alt+g", "find_tab")
+
+-- =========================================================================
+-- Go to a host: its first session, from anywhere
+-- =========================================================================
+-- Runs on this machine, connected to the host: picks the session and asks the
+-- app, by its label, to show it. One connection keeps the key quick.
+local GO_TO_HOST = [[
+local label, skip = rex.args.label, rex.args.skip
+local app, at
+for _, c in ipairs(rex.call("client.list").clients or {}) do
+  local info = c.info or {}
+  if info.kind == "app" and info.label == label and c.connection_state == "connected"
+     and (not at or (c.connected_at or "") > at) then
+    app, at = c.client_id, c.connected_at or ""
+  end
+end
+if not app then error("this app isn't connected to it", 0) end
+local id
+for _, s in ipairs(rex.call("session.list").sessions or {}) do
+  if s.label ~= skip then id = s.session_id; break end
+end
+if not id then
+  local made, err = rex.call("session.create", { label = "main", initial_windows = {
+    { layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell" } },
+  } })
+  if not made then error(tostring(err), 0) end
+  id = made.session_id
+end
+local _, err = rex.call("client.perform", {
+  client_id = app, action = rex.args.action or "session.select", args = { session_id = id },
+})
+if err ~= nil then error(tostring(err), 0) end
+return { session_id = id }
+]]
+
+local function go_to_host(ctx, host)
+  local opts = { timeout = 10, env = exec_env() }
+  -- The CLI, not rex.call: that goes to the focused session's machine.
+  local r = rex.exec({ rex_bin(), "--autostart=false", "client", "ls", "--json" }, opts)
+  local list = r and r.ok and rex.json.decode(r.stdout) or {}
+  local label
+  for _, c in ipairs(list.clients or {}) do
+    if c.client_id == ctx.client_id then label = c.info and c.info.label end
+  end
+  if not label then error(host .. ": can't tell which app asked", 0) end
+
+  -- sync-rebuild is the session scripts/sync-rebuild.sh runs in.
+  local err
+  r, err = rex.exec({ rex_bin(), "-S", host, "do", "-e", GO_TO_HOST,
+    "label=" .. label, "skip=sync-rebuild" }, opts)
+  if not r or not r.ok then error(host .. ": " .. tostring(err or r.stderr), 0) end
+end
+
+rex.action{
+  name = "contabo_go",
+  title = "Go to contabo",
+  category = "Host",
+  keywords = "vps server remote",
+  run = function(ctx, args) go_to_host(ctx, "contabo") end,
+}
+
+rex.bind("alt+1", "contabo_go")
 
 -- =========================================================================
 -- Slack and mail: slack-rex and aerc on the Mac, from anywhere
