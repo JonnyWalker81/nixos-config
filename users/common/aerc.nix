@@ -18,6 +18,17 @@ let
     ];
   });
 
+  # Shows an HTML message with the pictures it links to, for the I key. Unlike the
+  # preview it goes online, so the sender can tell the message was opened. q
+  # closes it.
+  pictures = pkgs.writeShellScriptBin "aerc-pictures" ''
+    export PATH=${pkgs.libsixel}/bin:$PATH
+    exec ${pkgs.w3m}/bin/w3m -I UTF-8 -O UTF-8 -T text/html -s -graph -sixel \
+      -o display_image=true -o auto_image=true -o display_link=true \
+      -o fold_line=true -o decode_url=true -o display_borders=true \
+      -o use_cookie=false -o no_cache=true -o confirm_qq=false
+  '';
+
   # aerc's own defaults plus the changes below. --replace-fail makes the build
   # stop if an aerc update changes a line this depends on.
   conf = pkgs.runCommand "aerc-config" { } ''
@@ -44,6 +55,9 @@ let
     [messages]
     u = :unread<Enter>:next<Enter>
 
+    [view]
+    I = :pipe -ps aerc-pictures<Enter>
+
     [messages:folder=^(Trash|Spam)$]
     d = :choose -o y 'Permanently delete this message' delete-message<Enter>
     D = :choose -o y 'Permanently delete this message' delete-message<Enter>
@@ -51,7 +65,7 @@ let
   '';
 in
 {
-  home.packages = [ aerc ];
+  home.packages = [ aerc pictures ];
 
   xdg.configFile."aerc/aerc.conf".source = "${conf}/aerc.conf";
   xdg.configFile."aerc/binds.conf".source = "${conf}/binds.conf";
