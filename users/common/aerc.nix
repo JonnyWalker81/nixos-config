@@ -18,15 +18,14 @@ let
     ];
   });
 
-  # Shows an HTML message with the pictures it links to, for the I key. Unlike the
+  # Shows a message with the pictures it links to, for the I key. Unlike the
   # preview it goes online, so the sender can tell the message was opened. q
   # closes it.
   pictures = pkgs.writeShellScriptBin "aerc-pictures" ''
     export PATH=${pkgs.libsixel}/bin:$PATH
-    exec ${pkgs.w3m}/bin/w3m -I UTF-8 -O UTF-8 -T text/html -s -graph -sixel \
-      -o display_image=true -o auto_image=true -o display_link=true \
-      -o fold_line=true -o decode_url=true -o display_borders=true \
-      -o use_cookie=false -o no_cache=true -o confirm_qq=false
+    export SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
+    exec ${pkgs.python3.withPackages (p: [ p.pillow ])}/bin/python3 -I ${../aerc/pictures.py} \
+      ${aerc}/libexec/aerc/filters/html -sixel -o confirm_qq=false
   '';
 
   # aerc's own defaults plus the changes below. --replace-fail makes the build
@@ -54,9 +53,10 @@ let
 
     [messages]
     u = :unread<Enter>:next<Enter>
+    I = :pipe -ms aerc-pictures<Enter>
 
     [view]
-    I = :pipe -ps aerc-pictures<Enter>
+    I = :pipe -ms aerc-pictures<Enter>
 
     [messages:folder=^(Trash|Spam)$]
     d = :choose -o y 'Permanently delete this message' delete-message<Enter>
