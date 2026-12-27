@@ -2,9 +2,13 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 
+let
+  rex-mail = inputs.rex-mail.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
 {
   home.file.".doom.d" = {
     source = ../doom.d;
@@ -68,6 +72,14 @@
   home.file.".config/rex/init.lua" = {
     source = ../rex/init.lua;
   };
+
+  # rex-mail, at the paths init.lua looks for it: Rex starts plugins with a
+  # bare PATH, so the plugin is named by absolute path, as slack-rex is.
+  # Accounts stay outside this repo, in ~/.config/rex-mail/config.toml
+  # (`rex-mailctl config init`, or `rex-mailctl import aerc`).
+  home.file.".local/bin/rex-mail".source = "${rex-mail}/bin/rex-mail";
+  home.file.".local/bin/rex-mailctl".source = "${rex-mail}/bin/rex-mailctl";
+  home.file.".config/rex/rexmail.lua".source = "${rex-mail}/share/rex-mail/rexmail.lua";
 
   # Claude Code skills. Scoped to the individual skill directory, NOT to
   # ~/.claude/skills -- that directory holds ~100 plugin- and marketplace-managed

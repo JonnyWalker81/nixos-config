@@ -49,6 +49,13 @@
     # query-crafter: own SQL TUI (binaries: query-crafter, qc)
     query-crafter.url = "github:JonnyWalker81/query-crafter";
 
+    # rex-mail: own email client that runs as a block in Rex (binaries:
+    # rex-mail, rex-mailctl). Upgrade with `nix flake update rex-mail`.
+    rex-mail = {
+      url = "github:JonnyWalker81/rex-mail";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # neorex: Rex-native Neovim frontend, built from source with Zig. Follows
     # unstable, the channel upstream builds against, instead of pulling in a
     # third nixpkgs.
