@@ -503,7 +503,7 @@ rex.bind("alt+shift+f", "komodo_forward")
 -- /tmp/rex-session-diag.log. Bind it to a key if you want quick access.
 
 for i = 1, 9 do
-  -- 1 is the Mac, 2 contabo, 4 Slack and 5 aerc: see "Go to a host" and
+  -- 1 is the Mac, 2 contabo, 4 Slack and 5 mail: see "Go to a host" and
   -- "Slack and mail".
   if i ~= 1 and i ~= 2 and i ~= 4 and i ~= 5 then
     rex.bind("alt+" .. i,     "session_goto",   { index = i })
@@ -799,8 +799,8 @@ rex.action{
   title = "Go to this Mac",
   category = "Host",
   keywords = "local phantom host",
-  -- Slack and aerc have their own keys.
-  run = function(ctx, args) go_to_host(ctx, nil, "Slack,aerc") end,
+  -- Slack and mail have their own keys.
+  run = function(ctx, args) go_to_host(ctx, nil, "Slack,aerc,Mail") end,
 }
 
 rex.action{
@@ -815,7 +815,7 @@ rex.bind("alt+1", "mac_go")
 rex.bind("alt+2", "contabo_go")
 
 -- =========================================================================
--- Slack and mail: slack-rex and aerc on the Mac, from anywhere
+-- Slack and mail: slack-rex and rex-mail on the Mac, from anywhere
 -- =========================================================================
 -- Goes to the tab the app is running in. If it isn't running, starts it in the
 -- session named after it, creating that session when needed. (Quitting an app
@@ -940,7 +940,8 @@ rex.action{
 }
 
 rex.bind("alt+4", "slack_go")
-rex.bind("alt+5", "aerc_open")
+-- aerc keeps its action, in the palette as "Mail: Go to aerc", but no key:
+-- alt+5 went to rex-mail.
 
 -- rex-mail in its own Mail session, found or started the way aerc is. The
 -- plugin itself is declared at the end of this file.
@@ -952,6 +953,7 @@ rex.action{
   run = function(ctx, args) go_to_app(ctx, APPS.mail) end,
 }
 
+rex.bind("alt+5", "mail_go")
 rex.bind("alt+cmd+e", "mail_go")
 
 -- =========================================================================
@@ -1107,7 +1109,7 @@ end
 -- ~/.config/rex/rexmail.lua and ~/.local/bin/rex-mail. Accounts are in
 -- ~/.config/rex-mail/config.toml, which holds no passwords. Both checks keep
 -- this a no-op on machines where rex-mail isn't installed.
--- alt+cmd+e goes to the Mail session (mail_go, above), alt+cmd+shift+e opens
+-- alt+5 and alt+cmd+e go to the Mail session (mail_go, above), alt+cmd+shift+e opens
 -- mail as an overlay and alt+cmd+a picks the account. The palette lists the
 -- rest under Mail.
 local mail_home = os.getenv("HOME")
