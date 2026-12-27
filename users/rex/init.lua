@@ -831,12 +831,18 @@ local APPS = {
     action = "aerc_open", label = "aerc",
     command = "exec aerc", program = "^%.?aerc",
   },
+  -- rex-mail is a block of its own flavor, not a program in a terminal.
+  mail = {
+    action = "mail_go", label = "Mail",
+    flavor = "dev.rexmail.inbox",
+  },
 }
 
 local function runs_app(call, app, session_id, block)
   -- The label marks panes started below, whose program Rex can report as the
   -- `login` that wraps it.
   if block.label == app.label then return true end
+  if app.flavor then return block.flavor == app.flavor end
   if block.flavor ~= "com.superlogical.terminal.shell" then return false end
   local t = call("block.method", { session_id = session_id, block_id = block.block_id, method = "title" })
   return ((t and t.owner and t.owner.name) or ""):match(app.program) ~= nil
@@ -869,12 +875,13 @@ local function find_app(call, app)
 end
 
 local function start_app(call, app, session_id)
-  local layout = rex.layout.block{
-    flavor = "com.superlogical.terminal.shell",
-    label = app.label,
-    -- A login shell, for PATH, EDITOR and XDG_CONFIG_HOME.
-    options = { command = { "/bin/zsh", "-lc", app.command }, shell = "none" },
-  }
+  local layout = app.flavor and rex.layout.block{ flavor = app.flavor, label = app.label }
+    or rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      label = app.label,
+      -- A login shell, for PATH, EDITOR and XDG_CONFIG_HOME.
+      options = { command = { "/bin/zsh", "-lc", app.command }, shell = "none" },
+    }
   local res, err
   if session_id then
     res, err = call("session.new_window", { session_id = session_id, window_label = app.label, layout = layout })
@@ -934,6 +941,18 @@ rex.action{
 
 rex.bind("alt+4", "slack_go")
 rex.bind("alt+5", "aerc_open")
+
+-- rex-mail in its own Mail session, found or started the way aerc is. The
+-- plugin itself is declared at the end of this file.
+rex.action{
+  name = "mail_go",
+  title = "Mail: Go to rex-mail",
+  category = "Mail",
+  keywords = "email gmail inbox rexmail",
+  run = function(ctx, args) go_to_app(ctx, APPS.mail) end,
+}
+
+rex.bind("alt+cmd+e", "mail_go")
 
 -- =========================================================================
 -- Web browser: Carbonyl in a split pane
@@ -1078,5 +1097,31 @@ if slack_home then
         ["--thread"]  = { "keep", values = 1 },
       },
     })
+  end
+end
+
+-- =========================================================================
+-- rex-mail (email as a Rex block, https://github.com/JonnyWalker81/rex-mail)
+-- =========================================================================
+-- The module and binary live outside this repo, as slack-rex's do:
+-- ~/.config/rex/rexmail.lua and ~/.local/bin/rex-mail. Accounts are in
+-- ~/.config/rex-mail/config.toml, which holds no passwords. Both checks keep
+-- this a no-op on machines where rex-mail isn't installed.
+-- alt+cmd+e goes to the Mail session (mail_go, above), alt+cmd+shift+e opens
+-- mail as an overlay and alt+cmd+a picks the account. The palette lists the
+-- rest under Mail.
+local mail_home = os.getenv("HOME")
+if mail_home then
+  local mail_bin = mail_home .. "/.local/bin/rex-mail"
+  local mail_bin_file = io.open(mail_bin, "r")
+  if mail_bin_file then
+    mail_bin_file:close()
+    local ok, rexmail = pcall(dofile, mail_home .. "/.config/rex/rexmail.lua")
+    if ok and type(rexmail) == "table" then
+      rexmail.setup({
+        bin = mail_bin,
+        keys = { float = "alt+cmd+shift+e", account = "alt+cmd+a" },
+      })
+    end
   end
 end
