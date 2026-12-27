@@ -875,7 +875,9 @@ local function find_app(call, app)
 end
 
 local function start_app(call, app, session_id)
-  local layout = app.flavor and rex.layout.block{ flavor = app.flavor, label = app.label }
+  -- A block of its own flavor names its tab itself, which a label would hide.
+  local window_label = not app.flavor and app.label or nil
+  local layout = app.flavor and rex.layout.block{ flavor = app.flavor }
     or rex.layout.block{
       flavor = "com.superlogical.terminal.shell",
       label = app.label,
@@ -884,10 +886,10 @@ local function start_app(call, app, session_id)
     }
   local res, err
   if session_id then
-    res, err = call("session.new_window", { session_id = session_id, window_label = app.label, layout = layout })
+    res, err = call("session.new_window", { session_id = session_id, window_label = window_label, layout = layout })
   else
     res, err = call("session.create", {
-      label = app.label, initial_windows = { { window_label = app.label, layout = layout } },
+      label = app.label, initial_windows = { { window_label = window_label, layout = layout } },
     })
     session_id = res and res.session_id
   end
