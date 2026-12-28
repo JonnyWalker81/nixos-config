@@ -145,6 +145,8 @@
       # Not plain "spaceman": that cask is an unrelated Spaces menu bar app.
       # The cask is auto_updates, so the app updates itself from here on.
       "anomaly-spaceman"
+      # Raycast: launcher; its Switch Windows command is the app picker.
+      "raycast"
     ];
   };
 }
