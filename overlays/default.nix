@@ -31,9 +31,6 @@ in
   # orbit: terminal UI for browsing AWS resources, read-only by default.
   orbit-tui = final.callPackage ../pkgs/orbit-tui.nix { };
 
-  # rex-picker: find any Rex pane by number, title or the text on it.
-  rex-picker = final.callPackage ../pkgs/rex-picker { };
-
   # nixos-26.05 ships pgadmin4 9.14, whose reverse-engineered-SQL ("resql") tests
   # fail: the test PostgreSQL reports an extra `pg_attver` column option that the
   # SQL fixtures do not expect. Test-only, but it leaves pgadmin4 uncached and

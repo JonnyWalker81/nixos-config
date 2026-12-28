@@ -734,19 +734,20 @@ rex.action{
 }
 
 -- =========================================================================
--- rex-picker: any pane on any machine, by number, title or the text on it
+-- rex-scout: any pane on any machine, by number, title or the text in it
+-- (https://github.com/JonnyWalker81/rex-scout)
 -- =========================================================================
--- Takes alt+g where it is installed (~/.local/bin/rex-picker and
--- ~/.config/rex/rexpicker.lua, linked by users/common/dotfiles.nix). Find Tab
+-- Takes alt+g where it is installed (~/.local/bin/rex-scout and
+-- ~/.config/rex/rexscout.lua, linked by users/common/dotfiles.nix). Find Tab
 -- stays in the palette, and keeps the key on machines without the picker.
 do
   local home = os.getenv("HOME") or ""
-  local bin = home .. "/.local/bin/rex-picker"
+  local bin = home .. "/.local/bin/rex-scout"
   local file = io.open(bin, "r")
   if file then file:close() end
-  local ok, picker = pcall(dofile, home .. "/.config/rex/rexpicker.lua")
-  if file and ok and type(picker) == "table" then
-    picker.setup{ bin = bin, key = "alt+g" }
+  local ok, scout = pcall(dofile, home .. "/.config/rex/rexscout.lua")
+  if file and ok and type(scout) == "table" then
+    scout.setup{ bin = bin, key = "alt+g" }
   else
     rex.bind("alt+g", "find_tab")
   end

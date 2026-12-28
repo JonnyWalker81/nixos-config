@@ -1195,6 +1195,26 @@
         "type": "github"
       }
     },
+    "rex-scout": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798499377,
+        "narHash": "sha256-3DKukeyTiLo1+kQARKbn227buq6XK8wcww+w7RAQ2Ek=",
+        "owner": "JonnyWalker81",
+        "repo": "rex-scout",
+        "rev": "8c0bcd582cb0dde67c51dca981f71f3baf2fd77c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JonnyWalker81",
+        "repo": "rex-scout",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "claude-code": "claude-code",
@@ -1216,7 +1236,8 @@
         "nixvim": "nixvim",
         "query-crafter": "query-crafter",
         "rex": "rex",
-        "rex-mail": "rex-mail"
+        "rex-mail": "rex-mail",
+        "rex-scout": "rex-scout"
       }
     },
     "rust-overlay": {

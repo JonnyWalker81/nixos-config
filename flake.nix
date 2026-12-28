@@ -56,6 +56,13 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # rex-scout: own picker that finds any Rex pane by number, title or text.
+    # Upgrade with `nix flake update rex-scout`.
+    rex-scout = {
+      url = "github:JonnyWalker81/rex-scout";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # neorex: Rex-native Neovim frontend, built from source with Zig. Follows
     # unstable, the channel upstream builds against, instead of pulling in a
     # third nixpkgs.

@@ -8,6 +8,7 @@
 
 let
   rex-mail = inputs.rex-mail.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  rex-scout = inputs.rex-scout.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   home.file.".doom.d" = {
@@ -81,9 +82,9 @@ in
   home.file.".local/bin/rex-mailctl".source = "${rex-mail}/bin/rex-mailctl";
   home.file.".config/rex/rexmail.lua".source = "${rex-mail}/share/rex-mail/rexmail.lua";
 
-  # rex-picker: find any Rex pane by number, title or text (alt+g in init.lua).
-  home.file.".local/bin/rex-picker".source = "${pkgs.rex-picker}/bin/rex-picker";
-  home.file.".config/rex/rexpicker.lua".source = "${pkgs.rex-picker}/share/rex-picker/rexpicker.lua";
+  # rex-scout: find any Rex pane by number, title or text (alt+g in init.lua).
+  home.file.".local/bin/rex-scout".source = "${rex-scout}/bin/rex-scout";
+  home.file.".config/rex/rexscout.lua".source = "${rex-scout}/share/rex-scout/rexscout.lua";
 
   # Claude Code skills. Scoped to the individual skill directory, NOT to
   # ~/.claude/skills -- that directory holds ~100 plugin- and marketplace-managed
