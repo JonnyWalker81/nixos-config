@@ -733,7 +733,24 @@ rex.action{
   end,
 }
 
-rex.bind("alt+g", "find_tab")
+-- =========================================================================
+-- rex-picker: any pane on any machine, by number, title or the text on it
+-- =========================================================================
+-- Takes alt+g where it is installed (~/.local/bin/rex-picker and
+-- ~/.config/rex/rexpicker.lua, linked by users/common/dotfiles.nix). Find Tab
+-- stays in the palette, and keeps the key on machines without the picker.
+do
+  local home = os.getenv("HOME") or ""
+  local bin = home .. "/.local/bin/rex-picker"
+  local file = io.open(bin, "r")
+  if file then file:close() end
+  local ok, picker = pcall(dofile, home .. "/.config/rex/rexpicker.lua")
+  if file and ok and type(picker) == "table" then
+    picker.setup{ bin = bin, key = "alt+g" }
+  else
+    rex.bind("alt+g", "find_tab")
+  end
+end
 
 -- =========================================================================
 -- Go to a host: its first session, from anywhere
