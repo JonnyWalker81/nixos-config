@@ -12,6 +12,38 @@ let
     inherit config lib pkgs isWSL inputs;
     system = pkgs.stdenv.hostPlatform.system;
   };
+
+  # Commands for home.file.<name>.onChange. Skipped when Rex isn't running; they
+  # never fail the rebuild.
+  whenRexRuns = commands: lib.mkIf isDarwin ''
+    rexCli() { "$HOME/.local/bin/rex" --autostart=false --timeout 5s "$@"; }
+    if rexCli server status >/dev/null 2>&1; then
+      ${commands}
+    fi
+  '';
+
+  # The CLI reload is the one that counts and prints any errors; the app's own
+  # Reload Config action then shows its message in the window.
+  reloadRex = whenRexRuns ''
+    if rexCli config reload; then
+      echo "Rex config reloaded"
+    else
+      echo "Rex config NOT reloaded, the old keys stay active: run rex config check"
+    fi
+    for rexApp in $(rexCli client ls --json 2>/dev/null \
+      | ${pkgs.jq}/bin/jq -r '.clients[] | select(.info.kind? == "app") | .client_id'); do
+      rexCli -C "$rexApp" do client.config.reload >/dev/null 2>&1 || true
+    done
+  '';
+
+  # name is the one that `rex api call server.status` lists under plugins.
+  restartRexPlugin = name: whenRexRuns ''
+    if rexCli api call server.plugin_restart '{"name":"${name}"}' >/dev/null; then
+      echo "Rex plugin ${name} restarted"
+    else
+      echo "Rex plugin ${name} NOT restarted, the old version may still run"
+    fi
+  '';
 in {
   # Import common configuration but with Darwin-specific conditionals
   imports = [ common ../common/ticket.nix ../common/aerc.nix ];
@@ -119,24 +151,13 @@ in {
       "/Users/phantom/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
   };
 
-  # Rex keeps its old keys until it is told to read a new config, so do that when
-  # a rebuild changes the file. The CLI reload is the one that counts and prints
-  # any errors; the app's own Reload Config action then shows its message in the
-  # window. Skipped when Rex isn't running; never fails the rebuild.
-  home.file.".config/rex/init.lua".onChange = lib.mkIf isDarwin ''
-    rexCli() { "$HOME/.local/bin/rex" --autostart=false --timeout 5s "$@"; }
-    if rexCli server status >/dev/null 2>&1; then
-      if rexCli config reload; then
-        echo "Rex config reloaded"
-      else
-        echo "Rex config NOT reloaded, the old keys stay active: run rex config check"
-      fi
-      for rexApp in $(rexCli client ls --json 2>/dev/null \
-        | ${pkgs.jq}/bin/jq -r '.clients[] | select(.info.kind? == "app") | .client_id'); do
-        rexCli -C "$rexApp" do client.config.reload >/dev/null 2>&1 || true
-      done
-    fi
-  '';
+  # Rex keeps what it has loaded until it is told otherwise, so tell it when a
+  # rebuild changes one of these files. A plugin that is a program of its own is
+  # restarted, and Rex brings its panes back. A new plugin needs a line here.
+  home.file.".config/rex/init.lua".onChange = reloadRex;
+  home.file.".config/rex/rexmail.lua".onChange = reloadRex;
+  home.file.".config/rex/rexscout.lua".onChange = reloadRex;
+  home.file.".local/bin/rex-mail".onChange = restartRexPlugin "rexmail";
 
   # Spaceman window manager config; the app is a Homebrew cask in darwin.nix.
   # Spaceman reloads it on change. Edits made in Spaceman's Settings replace
