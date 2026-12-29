@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Update rex-mail, rebuild this mac, commit+push any nixos-config changes, then
-# pull + rebuild on cipher and the contabo VPS, at the same time, via their Rex
-# servers (no ssh).
+# Update rex-mail and rex-scout, rebuild this mac, commit+push any nixos-config
+# changes, then pull + rebuild on cipher and the contabo VPS, at the same time,
+# via their Rex servers (no ssh).
 #
 # Usage:
 #   sync-rebuild.sh [commit message]
@@ -9,8 +9,8 @@
 # If a commit message is given and the working tree is dirty, all changes under
 # nixos-config are staged and committed. With no message, the script refuses to
 # commit a dirty tree and tells you to either commit manually first or re-run
-# with a message. The rex-mail update changes flake.lock, so it needs a message
-# too and is left out without one.
+# with a message. The update changes flake.lock, so it needs a message too and is
+# left out without one.
 #
 # Order matters: we rebuild locally first so a broken config fails here before
 # touching the remote, cipher or the VPS.
@@ -40,10 +40,11 @@ COMMIT_MSG="${1:-}"
 
 cd "$REPO"
 
-# ---------- 1. Update rex-mail ----------
+# ---------- 1. Update rex-mail and rex-scout ----------
 if [[ -n "$COMMIT_MSG" ]]; then
-  log "Updating rex-mail"
-  nix flake update rex-mail || log "Could not update rex-mail, keeping the version in flake.lock"
+  log "Updating rex-mail and rex-scout"
+  nix flake update rex-mail rex-scout \
+    || log "Could not update rex-mail and rex-scout, keeping the versions in flake.lock"
 fi
 
 # ---------- 2. Rebuild mac ----------
