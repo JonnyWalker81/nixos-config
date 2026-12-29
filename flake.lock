@@ -1066,11 +1066,11 @@
         "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1797884822,
-        "narHash": "sha256-xC2kGVFbZZyGFnCSWZyEQ2o4xINZ1cllCH/g3chKw4Q=",
+        "lastModified": 1798529625,
+        "narHash": "sha256-bXqpXFDDJxSowVo3dfnQVLFeMI8tTkaX7IkeIABTyuk=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "872c09fbd15eb2b92876f1f2d3385b55e1df0a32",
+        "rev": "85970d4d6cb6c97ecff12d3659eba9d22b775b2f",
         "type": "github"
       },
       "original": {
@@ -1166,11 +1166,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798521190,
-        "narHash": "sha256-fyD+ut0rgzC4StYjYmxZy3cHj0TIT11yXs43s9TTqG4=",
+        "lastModified": 1798529201,
+        "narHash": "sha256-tQOGOiamLpRcTa4TD2QxAqLYa7wCMeCDBXJkyKOFQ5A=",
         "owner": "JonnyWalker81",
         "repo": "rex-mail",
-        "rev": "d774e1820cf3ae94aa1f40e26391749a10008273",
+        "rev": "b08b396e723b163f9dc94fb7079f0aa1348d736e",
         "type": "github"
       },
       "original": {
