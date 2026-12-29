@@ -1166,11 +1166,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798416177,
-        "narHash": "sha256-p9Z2URByx1x7vKtbCAxydTLjVUXjVZctlba+9945uYk=",
+        "lastModified": 1798521190,
+        "narHash": "sha256-fyD+ut0rgzC4StYjYmxZy3cHj0TIT11yXs43s9TTqG4=",
         "owner": "JonnyWalker81",
         "repo": "rex-mail",
-        "rev": "5c3c4da8bffeb2fef2fc3518d1af0173e95a4cf7",
+        "rev": "d774e1820cf3ae94aa1f40e26391749a10008273",
         "type": "github"
       },
       "original": {
