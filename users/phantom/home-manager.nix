@@ -67,11 +67,18 @@ in {
   # Darwin section.
   programs.git = lib.mkMerge [
     (if hmNew then {
-      settings.user.email =
-        "phantom@example.com"; # Update with your actual email
+      settings.user.email = "jonnyrpi@gmail.com";
     } else {
-      userEmail = "phantom@example.com"; # Update with your actual email
+      userEmail = "jonnyrpi@gmail.com";
     })
+
+    # Repos with a JoinCAD remote use the work address, wherever they are cloned.
+    {
+      includes = map (url: {
+        condition = "hasconfig:remote.*.url:${url}";
+        contents.user.email = "jon@join.build";
+      }) [ "git@github.com:JoinCAD/**" "https://github.com/JoinCAD/**" ];
+    }
 
     (lib.mkIf isDarwin (if hmNew then {
       settings.credential.helper = lib.mkForce "osxkeychain";
