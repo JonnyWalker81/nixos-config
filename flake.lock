@@ -1202,11 +1202,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798499377,
-        "narHash": "sha256-3DKukeyTiLo1+kQARKbn227buq6XK8wcww+w7RAQ2Ek=",
+        "lastModified": 1798602425,
+        "narHash": "sha256-ST4wY6wOlobV7TehytvytxUByLnEpP6MwO0p5ddJwIU=",
         "owner": "JonnyWalker81",
         "repo": "rex-scout",
-        "rev": "8c0bcd582cb0dde67c51dca981f71f3baf2fd77c",
+        "rev": "34276d79cc8f3ab6210c0ac787b774829eb6e338",
         "type": "github"
       },
       "original": {
