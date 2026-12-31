@@ -25,6 +25,17 @@ let
       untrackedCache = true; # speeds up scanning untracked files
     };
 
+    # `git mergetool` and `git difftool`. `git diff` itself stays difftastic.
+    merge.tool = "diffbandit";
+    mergetool.diffbandit = {
+      cmd = ''diffbandit merge "$BASE" "$LOCAL" "$REMOTE" "$MERGED"'';
+      # It exits 0 even when quit with conflicts left, and git would then stage
+      # the file with its conflict markers. This way git asks.
+      trustExitCode = false;
+    };
+    diff.tool = "diffbandit";
+    difftool.diffbandit.cmd = ''diffbandit diff "$LOCAL" "$REMOTE"'';
+
     credential.helper = "cache --timeout 36000";
     push.default = "current";
   };

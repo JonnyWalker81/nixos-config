@@ -53,6 +53,9 @@
     ))
 
     pkgs.difftastic
+    # diffbandit: diff viewer, merge tool and pull request reviews; also
+    # `git diffbandit`. From cipher-nixvim, so it matches Neovim's plugin.
+    inputs.nixvim.packages.${pkgs.stdenv.hostPlatform.system}.diffbandit
     pkgs.nixd
 
     # Spell-checking stack for Emacs jinx (compiles jinx-mod against libenchant

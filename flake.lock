@@ -111,6 +111,38 @@
         "type": "github"
       }
     },
+    "diffbandit": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798633723,
+        "narHash": "sha256-7zr6pESA5OtHE6pLPpvw9Je0wniwjNj51UBBo1MJv7o=",
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit",
+        "rev": "f2539eeb49083a1b60d0df84feb745fa71532036",
+        "type": "github"
+      },
+      "original": {
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit",
+        "type": "github"
+      }
+    },
+    "diffbandit-nvim": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798726017,
+        "narHash": "sha256-ciBRnNVBRJgrKHQzjeRrX3dfpJFNa83rbmxIlaOjp88=",
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit.nvim",
+        "rev": "05f02b13c782eb35d90007797e10046ca9abb968",
+        "type": "github"
+      },
+      "original": {
+        "owner": "CoreyKaylor",
+        "repo": "diffbandit.nvim",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -1056,6 +1088,8 @@
     },
     "nixvim": {
       "inputs": {
+        "diffbandit": "diffbandit",
+        "diffbandit-nvim": "diffbandit-nvim",
         "flake-utils": "flake-utils_3",
         "guh": "guh",
         "neovim-nightly-overlay": "neovim-nightly-overlay_2",
@@ -1066,11 +1100,11 @@
         "rex-relay": "rex-relay"
       },
       "locked": {
-        "lastModified": 1798529625,
-        "narHash": "sha256-bXqpXFDDJxSowVo3dfnQVLFeMI8tTkaX7IkeIABTyuk=",
+        "lastModified": 1798759950,
+        "narHash": "sha256-C5hbdw2hn/NjQBDBaGxj3wNd7ejstCiARqG5TIOhEYA=",
         "owner": "JonnyWalker81",
         "repo": "cipher-nixvim",
-        "rev": "85970d4d6cb6c97ecff12d3659eba9d22b775b2f",
+        "rev": "08097db668840d0aa270c814656817f651916892",
         "type": "github"
       },
       "original": {

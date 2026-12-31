@@ -53,6 +53,11 @@ in
     -- 	iming
   '';
 
+  # The colours diffbandit.nvim last saved, once Neovim has opened a diff.
+  home.file.".config/diffbandit/config.toml".text = ''
+    theme = "nvim"
+  '';
+
   home.file.".config/gitui/key_bindings.ron" = {
     source = ../gitui/key_bindings.ron;
   };
