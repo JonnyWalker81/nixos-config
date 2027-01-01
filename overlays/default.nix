@@ -31,6 +31,9 @@ in
   # orbit: terminal UI for browsing AWS resources, read-only by default.
   orbit-tui = final.callPackage ../pkgs/orbit-tui.nix { };
 
+  # plannotator-tui: review agent plans and replies in a Rex pane.
+  plannotator-tui = final.callPackage ../pkgs/plannotator-tui.nix { };
+
   # nixos-26.05 ships pgadmin4 9.14, whose reverse-engineered-SQL ("resql") tests
   # fail: the test PostgreSQL reports an extra `pg_attver` column option that the
   # SQL fixtures do not expect. Test-only, but it leaves pgadmin4 uncached and

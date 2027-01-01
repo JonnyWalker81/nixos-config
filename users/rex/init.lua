@@ -1092,6 +1092,64 @@ rex.action{
 
 rex.bind("alt+f", "files")
 
+-- Enter in the file browser always opens Rex's own viewer: Rex picks a viewer
+-- from the file types a plugin claims, and Leaf 0.22 claims none. So alt+o
+-- opens the selected file in Leaf (PDFs, Markdown, Office files, pictures,
+-- spreadsheets, code), beside the browser. In any other pane the key goes to
+-- the program there. The pane runs on the browser's machine, hence $HOME.
+local LEAF_OPEN = [[
+leaf="$HOME/.local/bin/leaf"
+[ -x "$leaf" ] && exec "$leaf" open "$1"
+printf 'Leaf is not installed on %s. Press Enter to close. ' "$(uname -n)"
+read -r _
+]]
+
+-- The entry selected in a file browser, or nil when block_id is another pane.
+local function browser_selection(block_id)
+  if not block_id then return nil end
+  local ok, res = pcall(rex.block.call, "com.superlogical.fs", "selected", { block_id = block_id })
+  if not ok or type(res) ~= "table" then return nil end
+  return res.items and res.items[1] or {}
+end
+
+local function open_in_leaf(ctx, item)
+  if not item.path then error("nothing is selected", 0) end
+  if item.kind == "directory" or item.mime == "inode/directory" then
+    error("select a file, not a folder", 0)
+  end
+  local _, err = rex.session.new_split{
+    anchor_id = ctx.block_id,
+    direction = "horizontal",
+    side      = "after",
+    focus     = true,
+    layout    = rex.layout.block{
+      flavor  = "com.superlogical.terminal.shell",
+      label   = item.name,
+      options = { command = { "/bin/sh", "-c", LEAF_OPEN, "leaf", item.path } },
+    },
+  }
+  if err ~= nil then error(err, 0) end
+end
+
+rex.action{
+  name = "files_leaf",
+  title = "Open Selected File in Leaf",
+  category = "Files",
+  keywords = "viewer pdf markdown preview document",
+  run = function(ctx)
+    local item = browser_selection(ctx.block_id)
+    if not item then error("focus a file browser first (alt+f)", 0) end
+    open_in_leaf(ctx, item)
+  end,
+}
+
+rex.bind("alt+o", function(ctx)
+  local item = browser_selection(ctx.block_id)
+  if not item then return false end
+  open_in_leaf(ctx, item)
+  return true
+end)
+
 -- =========================================================================
 -- Resize mode (alt+r then hjkl, Esc or Return to leave)
 -- =========================================================================
@@ -1168,6 +1226,46 @@ if mail_home then
         bin = mail_bin,
         keys = { float = "alt+cmd+shift+e", account = "alt+cmd+a" },
       })
+    end
+  end
+end
+
+-- =========================================================================
+-- Leaf (document viewer, https://github.com/DeepanshuMishraa/leaf)
+-- =========================================================================
+-- Adds Leaf's actions to the palette: open documents, look up docs, review
+-- diffs and pull requests, read aloud. users/common/dotfiles.nix links the
+-- plugin and the binary. alt+o in the file browser is defined above (files_leaf).
+local leaf_home = os.getenv("HOME")
+if leaf_home then
+  local leaf_bin = leaf_home .. "/.local/bin/leaf"
+  local leaf_file = io.open(leaf_bin, "r")
+  if leaf_file then
+    leaf_file:close()
+    local ok, leaf = pcall(dofile, leaf_home .. "/.config/rex/leaf.lua")
+    if ok and type(leaf) == "table" then
+      leaf.setup({ bin = { leaf_bin } })
+    end
+  end
+end
+
+-- =========================================================================
+-- Plannotator TUI (https://github.com/plannotator/plannotator-tui)
+-- =========================================================================
+-- Comment on an agent's plan or reply and send the notes back to it. Run these
+-- from the agent's pane; the review opens in its own tab.
+-- shift+cmd+o picks a recent reply, alt+shift+cmd+o opens the newest one,
+-- ctrl+cmd+o opens the pane's folder (plans saved as files) and ctrl+cmd+p
+-- picks changes to review. The palette lists the rest under Annotate.
+local annotate_home = os.getenv("HOME")
+if annotate_home then
+  local annotate_bin = annotate_home .. "/.local/bin/plannotator-tui"
+  local annotate_file = io.open(annotate_bin, "r")
+  if annotate_file then
+    annotate_file:close()
+    local ok, annotate = pcall(dofile, annotate_home .. "/.config/rex/plannotator/annotate.lua")
+    if ok and type(annotate) == "table" then
+      annotate.setup({ bin = annotate_bin })
     end
   end
 end

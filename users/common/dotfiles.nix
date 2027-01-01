@@ -9,6 +9,7 @@
 let
   rex-mail = inputs.rex-mail.packages.${pkgs.stdenv.hostPlatform.system}.default;
   rex-scout = inputs.rex-scout.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  leaf = inputs.leaf.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in
 {
   home.file.".doom.d" = {
@@ -90,6 +91,16 @@ in
   # rex-scout: find any Rex pane by number, title or text (alt+g in init.lua).
   home.file.".local/bin/rex-scout".source = "${rex-scout}/bin/rex-scout";
   home.file.".config/rex/rexscout.lua".source = "${rex-scout}/share/rex-scout/rexscout.lua";
+
+  # leaf: document viewer (alt+o in Rex's file browser). Its Rex plugin comes
+  # from the same source as the binary, so don't run `leaf rex install`.
+  home.file.".local/bin/leaf".source = "${leaf}/bin/leaf";
+  home.file.".config/rex/leaf.lua".source = "${inputs.leaf}/lua/leaf/init.lua";
+
+  # plannotator-tui: comment on agent plans and replies (shift+cmd+o in Rex).
+  home.file.".local/bin/plannotator-tui".source = "${pkgs.plannotator-tui}/bin/plannotator-tui";
+  home.file.".config/rex/plannotator/annotate.lua".source =
+    "${pkgs.plannotator-tui}/share/plannotator-tui/annotate.lua";
 
   # Claude Code skills. Scoped to the individual skill directory, NOT to
   # ~/.claude/skills -- that directory holds ~100 plugin- and marketplace-managed

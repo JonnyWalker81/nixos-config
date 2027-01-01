@@ -164,6 +164,8 @@ in {
   home.file.".config/rex/init.lua".onChange = reloadRex;
   home.file.".config/rex/rexmail.lua".onChange = reloadRex;
   home.file.".config/rex/rexscout.lua".onChange = reloadRex;
+  home.file.".config/rex/leaf.lua".onChange = reloadRex;
+  home.file.".config/rex/plannotator/annotate.lua".onChange = reloadRex;
   home.file.".local/bin/rex-mail".onChange = restartRexPlugin "rexmail";
 
   # Spaceman window manager config; the app is a Homebrew cask in darwin.nix.

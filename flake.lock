@@ -764,6 +764,27 @@
         "type": "github"
       }
     },
+    "leaf": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798820194,
+        "narHash": "sha256-dDVzfHlO3J/fjGsonqHkbw7i89ZRqAYgwl+D8ZkZeIA=",
+        "owner": "DeepanshuMishraa",
+        "repo": "leaf",
+        "rev": "637d04b5c4ed8a1baeeed11e29bfc28ff7e40568",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DeepanshuMishraa",
+        "ref": "v0.22.4",
+        "repo": "leaf",
+        "type": "github"
+      }
+    },
     "neorex": {
       "inputs": {
         "neovim-nightly-overlay": "neovim-nightly-overlay",
@@ -1262,6 +1283,7 @@
         "homebrew-cask": "homebrew-cask",
         "homebrew-core": "homebrew-core",
         "hyprland": "hyprland",
+        "leaf": "leaf",
         "neorex": "neorex",
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs_5",

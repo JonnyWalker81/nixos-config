@@ -71,6 +71,14 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # leaf: document viewer for PDFs, Markdown, Office files and more. Pinned to
+    # a release: main opens its views as Rex blocks, tested only on newer Rex
+    # servers. To upgrade, change the tag.
+    leaf = {
+      url = "github:DeepanshuMishraa/leaf/v0.22.4";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+
     # Rex server for cipher: the prebuilt release binary, on the preview channel
     # to match the Mac app. Upgrade with `nix flake update rex`.
     rex = {
