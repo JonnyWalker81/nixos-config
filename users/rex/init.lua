@@ -531,11 +531,35 @@ rex.bind("alt+m",       "pane.zoom")    -- DWM mod+m toggle fullscreen
 rex.bind("alt+t",       "pane.float")   -- DWM mod+t toggle floating
 rex.bind("alt+space",   "pane.balance") -- closest to DWM mod+space cycle layout
 
+-- A DiffBandit review in Neovim is one pane with several windows, and names the
+-- current one in its title: files, left or right. alt+h and alt+l move between
+-- those, and leave the pane from the outer ones. Anywhere else, or if Rex can't
+-- tell, they focus the next pane as usual.
+rex.action{
+  name = "focus_side",
+  title = "Focus Left or Right",
+  category = "DWM",
+  args = { direction = "string" },
+  run = function(ctx, args)
+    local terminal = "com.superlogical.terminal"
+    local left = args.direction == "left"
+    local ok, sent = pcall(function()
+      local t = rex.block.call(terminal, "title", { block_id = ctx.block_id })
+      local side = t and (t.title or ""):match("^DiffBandit: (%a+)$")
+      if not side or side == (left and "files" or "right") then return false end
+      return rex.block.call(terminal, "write", { block_id = ctx.block_id, data = left and "\27h" or "\27l" }) ~= nil
+    end)
+    if not (ok and sent) then
+      rex.client.queue("pane.focus", { direction = args.direction })
+    end
+  end,
+}
+
 -- Focus pane by direction (vim hjkl)
-rex.bind("alt+h", "pane.focus", { direction = "left" })
+rex.bind("alt+h", "focus_side", { direction = "left" })
 rex.bind("alt+j", "pane.focus", { direction = "down" })
 rex.bind("alt+k", "pane.focus", { direction = "up" })
-rex.bind("alt+l", "pane.focus", { direction = "right" })
+rex.bind("alt+l", "focus_side", { direction = "right" })
 
 -- Move/swap pane in direction (DWM mod+shift+j/k movestack, extended)
 rex.bind("alt+shift+h", "pane.move", { direction = "left" })
